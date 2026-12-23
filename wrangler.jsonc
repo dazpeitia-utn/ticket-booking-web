@@ -1,0 +1,6 @@
+{
+  // Cloudflare Pages. Unknown paths get index.html because the build has no 404.html.
+  "name": "ticket-booking-web",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01",
+}
