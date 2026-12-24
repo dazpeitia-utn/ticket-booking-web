@@ -12,10 +12,11 @@ shows what the backend decides, never a guess.
 | ----- | -------------------------------------------------------- | ------- |
 | 1     | App shell, API client, live order, roles, tests, CI      | Done    |
 | 2     | Events, seat map, checkout, my tickets                   | Done    |
+| Lab   | Concurrency Lab                                          | Done    |
 | 3     | Organizer and operator screens                           | Planned |
 | 4     | End-to-end tests against the backend, Docker, deployment | Planned |
 
-The Concurrency Lab does not have a slice yet. Pages that do not exist yet say so in the app.
+Pages that do not exist yet say so in the app.
 
 ## Setup
 
@@ -33,10 +34,11 @@ pnpm dev
 Open `http://localhost:5173`. The backend only allows this address and port 3000, so
 `127.0.0.1:5173` does not work.
 
-| Variable        | Default                 | Meaning                                               |
-| --------------- | ----------------------- | ----------------------------------------------------- |
-| `VITE_API_URL`  | `http://localhost:8000` | Address of the backend                                |
-| `VITE_CURRENCY` | `ARS`                   | Currency of the prices. The backend only stores cents |
+| Variable          | Default                 | Meaning                                               |
+| ----------------- | ----------------------- | ----------------------------------------------------- |
+| `VITE_API_URL`    | `http://localhost:8000` | Address of the backend                                |
+| `VITE_CURRENCY`   | `ARS`                   | Currency of the prices. The backend only stores cents |
+| `VITE_ENABLE_LAB` | `false`                 | Shows the Concurrency Lab. `.env.example` turns it on |
 
 Every `VITE_` value is public. The admin key is typed in the app and stays in the tab.
 
@@ -48,6 +50,21 @@ Every `VITE_` value is public. The admin key is typed in the app and stays in th
 4. Pay, and choose the result of the charge. The other tab sees the seat change by itself.
 
 ![Seat map after losing a seat](docs/screenshots/seat-map.png)
+
+## Concurrency Lab
+
+With `VITE_ENABLE_LAB=true`, `/lab` sends real bookings to the backend and checks its promises:
+
+| Experiment                   | Requests                | What must happen                                  |
+| ---------------------------- | ----------------------- | ------------------------------------------------- |
+| Many people, one seat        | 2 to 100, one user each | One order gets the seat                           |
+| One person repeats a request | 2 to 19, one key        | Every answer has the same order                   |
+| One person, two seats        | 2, two keys             | The second is rejected with `ACTIVE_ORDER_EXISTS` |
+
+It is a demonstration, not a load test: the browser only sends a few requests at the same time.
+Keep it off in a public deployment, because every run holds or sells real seats.
+
+![Result of an experiment](docs/screenshots/lab.png)
 
 ## Scripts
 
