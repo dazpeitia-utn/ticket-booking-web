@@ -35,12 +35,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - name: Create an admin key for this run
+      - name: Create a password for the operator of this run
         run: |
-          key=$(openssl rand -hex 24)
-          echo "::add-mask::$key"
-          echo "API_ADMIN_KEY=$key" >> "$GITHUB_ENV"
-          echo "E2E_ADMIN_KEY=$key" >> "$GITHUB_ENV"
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "OPERATOR_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "E2E_OPERATOR_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Start the backend
         working-directory: backend
         run: docker compose up --build -d --wait --wait-timeout 240

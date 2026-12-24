@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 import { expect, type Browser, type Page } from '@playwright/test';
 
@@ -8,17 +9,25 @@ type Schemas = components['schemas'];
 
 const API_URL = process.env.E2E_API_URL ?? 'http://localhost:8000';
 
-export function getAdminKey(): string {
-  const key = process.env.E2E_ADMIN_KEY;
-  if (!key) throw new Error('Set E2E_ADMIN_KEY to the admin key of the backend');
-  return key;
+/** Where the setup leaves the session of the operator. Git ignores this folder. */
+export const OPERATOR_FILE = 'test-results/operator-session.json';
+export const STORAGE_KEY = 'ticketing.session';
+
+async function getOperatorToken(): Promise<string> {
+  const saved = JSON.parse(await readFile(OPERATOR_FILE, 'utf8')) as {
+    state: { session: { accessToken: string } };
+  };
+  return saved.state.session.accessToken;
 }
 
 /** An event with 2 rows of 5 seats, at $ 1.000,00 each. */
 export async function createEvent(name: string): Promise<Schemas['EventResponse']> {
   const response = await fetch(`${API_URL}/v1/admin/events`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Admin-Key': getAdminKey() },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${await getOperatorToken()}`,
+    },
     body: JSON.stringify({
       name: `E2E ${name} ${randomUUID().slice(0, 8)}`,
       starts_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1_000).toISOString(),
@@ -31,17 +40,25 @@ export async function createEvent(name: string): Promise<Schemas['EventResponse'
   return (await response.json()) as Schemas['EventResponse'];
 }
 
-/** Each browser context creates its own user ids, so tests never share buyers. */
-export async function enterAs(browser: Browser, name: string): Promise<Page> {
+/** A new buyer in a new browser, so tests never share one. */
+export async function enterAsGuest(browser: Browser): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto('/');
-  await page.getByRole('button', { name: `Entrar como ${name}` }).click();
+  await page.getByRole('button', { name: 'Entrar como invitado' }).click();
+  await expect(page.getByRole('banner')).toContainText('Invitado');
   return page;
 }
 
-export async function typeAdminKey(page: Page) {
-  await page.getByLabel('Clave').fill(getAdminKey());
-  await page.getByRole('button', { name: 'Continuar' }).click();
+/** A new browser with the session that the setup saved. */
+export async function openAsOperator(browser: Browser, path: string): Promise<Page> {
+  const session = await readFile(OPERATOR_FILE, 'utf8');
+  const page = await (await browser.newContext()).newPage();
+  await page.addInitScript(([key, value]) => sessionStorage.setItem(key, value), [
+    STORAGE_KEY,
+    session,
+  ] as const);
+  await page.goto(path);
+  return page;
 }
 
 export async function chooseSeat(page: Page, eventId: string, label: string) {

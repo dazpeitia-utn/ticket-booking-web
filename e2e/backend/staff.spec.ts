@@ -2,14 +2,13 @@ import { randomUUID } from 'node:crypto';
 
 import { expect, test, type Page } from '@playwright/test';
 
-import { bookSeat, createEvent, enterAs, orderStatus, pay, typeAdminKey } from './helpers';
+import { bookSeat, createEvent, enterAsGuest, openAsOperator, orderStatus, pay } from './helpers';
 
 test('an organizer creates an event and sees its revenue grow', async ({ browser }) => {
   const [organizer, buyer] = await Promise.all([
-    enterAs(browser, 'Organización'),
-    enterAs(browser, 'Ana'),
+    openAsOperator(browser, '/organizer'),
+    enterAsGuest(browser),
   ]);
-  await typeAdminKey(organizer);
   const name = `E2E revenue ${randomUUID().slice(0, 8)}`;
   await organizer.getByLabel('Nombre').fill(name);
   await organizer.getByLabel('Fecha y hora').fill('2099-03-01T21:00');
@@ -50,18 +49,10 @@ test.describe('a charge without a clear result', () => {
     return new URL(buyer.url()).pathname.split('/').at(-1) ?? '';
   }
 
-  async function openAsOperator(operator: Page, screen: string) {
-    await operator.getByRole('banner').getByRole('link', { name: screen }).click();
-    await typeAdminKey(operator);
-  }
-
   test('an operator replays its message, and the buyer sees the ticket', async ({ browser }) => {
-    const [buyer, operator] = await Promise.all([
-      enterAs(browser, 'Bruno'),
-      enterAs(browser, 'Operación'),
-    ]);
+    const buyer = await enterAsGuest(browser);
     const orderId = await payWithoutAnswer(buyer, 'replay');
-    await openAsOperator(operator, 'Mensajes fallidos');
+    const operator = await openAsOperator(browser, '/operator/dead-letters');
     const item = itemOf(operator, orderId);
     await item.getByText('Contenido del mensaje').click();
     await expect(item.getByText(`"order_id": "${orderId}"`)).toBeVisible();
@@ -74,12 +65,9 @@ test.describe('a charge without a clear result', () => {
   });
 
   test('an operator discards its message and cancels the order', async ({ browser }) => {
-    const [buyer, operator] = await Promise.all([
-      enterAs(browser, 'Carla'),
-      enterAs(browser, 'Operación'),
-    ]);
+    const buyer = await enterAsGuest(browser);
     const orderId = await payWithoutAnswer(buyer, 'cancel');
-    await openAsOperator(operator, 'Mensajes fallidos');
+    const operator = await openAsOperator(browser, '/operator/dead-letters');
     await itemOf(operator, orderId).getByRole('button', { name: 'Descartar' }).click();
     await operator.getByRole('button', { name: 'Descartar mensaje' }).click();
     await expect(itemOf(operator, orderId)).toHaveCount(0);
