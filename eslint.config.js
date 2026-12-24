@@ -15,7 +15,15 @@ const layerPolicies = LAYERS.slice(1).map((layer, index) => ({
 }));
 
 export default defineConfig(
-  globalIgnores(['dist', 'coverage', 'reports', '.stryker-tmp', 'src/shared/api/schema.gen.ts']),
+  globalIgnores([
+    'dist',
+    'coverage',
+    'reports',
+    'playwright-report',
+    'test-results',
+    '.stryker-tmp',
+    'src/shared/api/schema.gen.ts',
+  ]),
   js.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],
