@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Schemas } from '@/shared/api';
 
 export type Order = Schemas['OrderResponse'];
+export type OrderSummary = Schemas['OrderSummaryResponse'];
 export type OrderStatus = Schemas['OrderStatus'];
 
 const FINAL_STATUSES: ReadonlySet<OrderStatus> = new Set<OrderStatus>([
@@ -14,6 +15,11 @@ const FINAL_STATUSES: ReadonlySet<OrderStatus> = new Set<OrderStatus>([
 
 export function isFinal(status: OrderStatus): boolean {
   return FINAL_STATUSES.has(status);
+}
+
+/** An active order blocks another one for the same event. A confirmed one still counts. */
+export function isActive(status: OrderStatus): boolean {
+  return status === 'CONFIRMED' || !isFinal(status);
 }
 
 /** The API schema describes the stream as plain text, so its messages are checked here. */

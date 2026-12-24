@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { makeOrder } from '@tests/fixtures';
 
-import { isFinal, orderSchema, type OrderStatus } from './order';
+import { isActive, isFinal, orderSchema, type OrderStatus } from './order';
 
 test.each<[OrderStatus, boolean]>([
   ['QUEUED', false],
@@ -15,6 +15,12 @@ test.each<[OrderStatus, boolean]>([
   ['EXPIRED', true],
 ])('%s is final: %s', (status, expected) => {
   expect(isFinal(status)).toBe(expected);
+});
+
+test('a confirmed order still blocks another one', () => {
+  expect(isActive('CONFIRMED')).toBe(true);
+  expect(isActive('PAYMENT_REVIEW')).toBe(true);
+  expect(isActive('EXPIRED')).toBe(false);
 });
 
 test('accepts an order from the stream, with or without a queue position', () => {

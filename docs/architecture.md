@@ -7,19 +7,66 @@ ESLint and Steiger check it.
 
 ```mermaid
 flowchart TD
-    app["app: entry, router, guards"] --> pages["pages: home, order, about, coming-soon, not-found"]
+    app["app: entry, router, guards"] --> pages["pages: home, events, event-seats, order, tickets, about, coming-soon, not-found"]
     pages --> widgets["widgets: app-header"]
-    widgets --> features["features: switch-role, enter-admin-key"]
-    features --> entities["entities: order, session"]
+    widgets --> features["features: book-seat, pay-order, switch-role, enter-admin-key"]
+    features --> entities["entities: event, seat, order, session"]
     entities --> shared["shared: api, config, i18n, lib, ui"]
     shared -->|HTTP and server-sent events| backend[(Kafka Ticketing API)]
 ```
 
 | Data                         | Where it lives                                           |
 | ---------------------------- | -------------------------------------------------------- |
+| Purchases without an answer  | `localStorage`, one for each buyer and event             |
 | Orders and other server data | TanStack Query cache                                     |
 | Role, buyer and admin key    | Zustand, saved in `sessionStorage`. Each tab has its own |
 | Ids of the demo buyers       | `localStorage`, shared by the tabs                       |
+
+## Booking a seat
+
+The key is created once for each purchase and saved before the first request. The backend returns the
+same order for the same key, so repeating is always safe.
+
+```mermaid
+sequenceDiagram
+    actor Buyer
+    participant App
+    participant Storage as localStorage
+    participant API
+    Buyer->>App: book A-01
+    App->>Storage: save the attempt and its key
+    App->>API: POST booking (key)
+    API--xApp: no answer, or 503
+    Note over App: Waits 1, 2 and 4 s between 3 retries
+    App->>API: POST booking (same key)
+    API-->>App: 202, the same order
+    App->>Storage: delete the attempt
+    App-->>Buyer: order page
+```
+
+| Answer                     | What happens                                                 | Key      |
+| -------------------------- | ------------------------------------------------------------ | -------- |
+| `202`                      | Opens the order                                              | Finished |
+| `409 seat_unavailable`     | Refreshes the map. After a lost answer, asks once more first | Finished |
+| `429`                      | Waits for `Retry-After`, twice at most                       | Kept     |
+| `503`, or no answer        | Three retries. Then the user repeats or leaves it            | Kept     |
+| Reload during the purchase | Continues alone within 2 minutes. Later, asks first          | Kept     |
+
+## Seat map
+
+There is no live stream for seats, so the page asks for the map every 2.5 seconds, and stops while
+the tab is hidden. `mergeSeats` compares versions seat by seat and keeps the same object for a seat
+that did not change, so React only draws the others. The event list asks for the map of the cards on
+screen every 30 seconds.
+
+The map is a grid with one tab stop. A taken seat keeps the focus and only stops being selectable.
+Changes are read aloud as one sentence for each refresh.
+
+## Paying
+
+The countdown uses the clock of the device, which can be wrong. At zero, the app asks for the order
+every 2 seconds and only the answer decides: while the order is still `PENDING_PAYMENT`, the user can
+pay. After any failed payment the app reads the order again, so paying twice shows its real status.
 
 ## Following an order
 
@@ -119,4 +166,4 @@ Checked in the backend code on 2026-12-23:
   `PAYMENT_TIMEOUT_RATE`, from 0 to 1, in the payment worker. With `API_DEMO_MODE`, the payment also
   accepts a `scenario`.
 
-Booking with an idempotency key and handling failed messages get their diagrams with their slices.
+Handling failed messages gets its diagram with its slice.

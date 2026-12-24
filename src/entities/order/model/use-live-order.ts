@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
-import { getOrder, orderKeys, streamOrder } from '../api/order-api';
+import { getOrder, orderKeys, saveOrder, streamOrder } from '../api/order-api';
 import { followOrder, type OrderConnection } from './follow-order';
 import { mergeOrder } from './merge-order';
 import { isFinal, type Order } from './order';
@@ -32,8 +32,7 @@ export function useLiveOrder(userId: string, orderId: string) {
       initial,
       stream: (handlers) => streamOrder(userId, orderId, handlers),
       poll: (signal) => getOrder(userId, orderId, signal),
-      onOrder: (order) =>
-        queryClient.setQueryData<Order>(queryKey, (current) => mergeOrder(current, order)),
+      onOrder: (order) => saveOrder(queryClient, userId, order),
       onConnection: setConnection,
       onLost: () => void queryClient.resetQueries({ queryKey }),
       visibility: documentVisibility,

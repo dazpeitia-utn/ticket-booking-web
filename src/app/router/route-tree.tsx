@@ -1,10 +1,9 @@
-import type { RouteObject } from 'react-router';
+import { Outlet, type RouteObject } from 'react-router';
 
 import { AboutPage } from '@/pages/about';
 import { ComingSoonPage } from '@/pages/coming-soon';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
-import { OrderPage } from '@/pages/order';
 import { routes } from '@/shared/config';
 import { texts } from '@/shared/i18n';
 
@@ -16,32 +15,35 @@ export const routeTree: RouteObject[] = [
   {
     element: <RootLayout />,
     errorElement: <CrashPage />,
+    HydrateFallback: () => <p role="status">{texts.app.loading}</p>,
     children: [
       { path: routes.home, element: <HomePage /> },
       { path: routes.about, element: <AboutPage /> },
       {
-        path: routes.events,
         element: (
           <AccessGate role="buyer">
-            <ComingSoonPage screen={texts.nav.events} />
+            <Outlet />
           </AccessGate>
         ),
-      },
-      {
-        path: routes.tickets,
-        element: (
-          <AccessGate role="buyer">
-            <ComingSoonPage screen={texts.nav.tickets} />
-          </AccessGate>
-        ),
-      },
-      {
-        path: routes.order(':orderId'),
-        element: (
-          <AccessGate role="buyer">
-            <OrderPage />
-          </AccessGate>
-        ),
+        // Each page loads when it is needed.
+        children: [
+          {
+            path: routes.events,
+            lazy: async () => ({ Component: (await import('@/pages/events')).EventsPage }),
+          },
+          {
+            path: routes.event(':eventId'),
+            lazy: async () => ({ Component: (await import('@/pages/event-seats')).EventSeatsPage }),
+          },
+          {
+            path: routes.order(':orderId'),
+            lazy: async () => ({ Component: (await import('@/pages/order')).OrderPage }),
+          },
+          {
+            path: routes.tickets,
+            lazy: async () => ({ Component: (await import('@/pages/tickets')).TicketsPage }),
+          },
+        ],
       },
       {
         path: routes.organizer,

@@ -22,3 +22,38 @@ export function makeOrder(
 export function makeError(code: string): Schemas['ErrorResponse'] {
   return { code, message: `backend text for ${code}`, details: [] };
 }
+
+export const EVENT_ID = makeOrder().event_id;
+export const EVENT = {
+  event_id: EVENT_ID,
+  name: 'Festival de Verano',
+  starts_at: '2027-01-22T23:00:00Z',
+} satisfies Schemas['EventResponse'];
+
+/** `A-01`, `A-02`, `B-01` and `B-02`, all available. */
+export function makeSeats(
+  changes: Record<string, Partial<Schemas['SeatResponse']>> = {},
+): Schemas['SeatResponse'][] {
+  return ['A-01', 'A-02', 'B-01', 'B-02'].map((label) => ({
+    seat_id: label === 'A-01' ? makeOrder().seat_id : `seat-${label}`,
+    label,
+    price_cents: 5_000,
+    status: 'AVAILABLE',
+    version: 0,
+    ...changes[label],
+  }));
+}
+
+export function makeSummary(
+  order: Partial<Schemas['OrderResponse']> = {},
+): Schemas['OrderSummaryResponse'] {
+  return {
+    order: makeOrder(order),
+    event_name: EVENT.name,
+    event_starts_at: EVENT.starts_at,
+    seat_label: 'A-01',
+    amount_cents: 5_000,
+    idempotency_key: 'key-1',
+    created_at: '2026-12-23T21:00:00Z',
+  };
+}

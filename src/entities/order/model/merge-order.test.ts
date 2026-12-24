@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { makeOrder } from '@tests/fixtures';
+import { makeOrder, makeSummary } from '@tests/fixtures';
 
-import { mergeOrder } from './merge-order';
+import { mergeOrder, mergeSummaries } from './merge-order';
 
 test('takes the first order', () => {
   const order = makeOrder();
@@ -35,4 +35,12 @@ test('moves forward in the queue with an equal version', () => {
 test('never mixes two orders', () => {
   const other = makeOrder({ order_id: 'other', version: 0 });
   expect(mergeOrder(makeOrder({ version: 5, queue_position: 1 }), other)).toBe(other);
+});
+
+test('no order of the list goes back to an older version', () => {
+  const confirmed = makeSummary({ version: 3, status: 'CONFIRMED' });
+  const old = makeSummary({ version: 2, status: 'PAYMENT_PROCESSING' });
+  const other = makeSummary({ order_id: 'other' });
+  expect(mergeSummaries([confirmed], [other, old])).toEqual([other, confirmed]);
+  expect(mergeSummaries(undefined, [old])).toEqual([old]);
 });

@@ -11,7 +11,7 @@ shows what the backend decides, never a guess.
 | Slice | Content                                                  | State   |
 | ----- | -------------------------------------------------------- | ------- |
 | 1     | App shell, API client, live order, roles, tests, CI      | Done    |
-| 2     | Events, seat map, checkout, my tickets                   | Planned |
+| 2     | Events, seat map, checkout, my tickets                   | Done    |
 | 3     | Organizer and operator screens                           | Planned |
 | 4     | End-to-end tests against the backend, Docker, deployment | Planned |
 
@@ -33,11 +33,21 @@ pnpm dev
 Open `http://localhost:5173`. The backend only allows this address and port 3000, so
 `127.0.0.1:5173` does not work.
 
-| Variable       | Default                 | Meaning                |
-| -------------- | ----------------------- | ---------------------- |
-| `VITE_API_URL` | `http://localhost:8000` | Address of the backend |
+| Variable        | Default                 | Meaning                                               |
+| --------------- | ----------------------- | ----------------------------------------------------- |
+| `VITE_API_URL`  | `http://localhost:8000` | Address of the backend                                |
+| `VITE_CURRENCY` | `ARS`                   | Currency of the prices. The backend only stores cents |
 
 Every `VITE_` value is public. The admin key is typed in the app and stays in the tab.
+
+## Try it
+
+1. Create an event in the backend: `docker compose exec api ticketing create-event "Summer Festival"`.
+2. Open the app in two tabs. Enter as Ana in one and as Bruno in the other.
+3. Choose the same seat in both and book it at the same time. Only one gets it.
+4. Pay, and choose the result of the charge. The other tab sees the seat change by itself.
+
+![Seat map after losing a seat](docs/screenshots/seat-map.png)
 
 ## Scripts
 
@@ -54,8 +64,8 @@ Every `VITE_` value is public. The admin key is typed in the app and stays in th
 | `pnpm api:check`                          | Checks that the types match the saved schema                        |
 
 **Mutation testing** changes the code on purpose and expects a test to fail. It covers the API
-errors, the stream parser, the waits, the order merge, the order follower and the access rules. The
-build fails under a score of 90. The report is in `reports/mutation/index.html`, and CI uploads it.
+errors, the stream parser, the waits, the merge of orders and seats, the
+order follower, the purchase retries, the keyboard moves and the access rules. The build fails under a score of 90. The report is in `reports/mutation/index.html`, and CI uploads it.
 
 ## Architecture
 
@@ -78,4 +88,5 @@ Not deployed: the backend has no public address yet. The settings for Cloudflare
 | "No pudimos conectarnos con el servidor" | The backend is stopped, or the address of the app is not in `API_CORS_ORIGINS`                  |
 | `Port 5173 is already in use`            | Another server uses it. The app does not take another port, because the backend would reject it |
 | `node: command not found`                | Homebrew does not add `node@24` to `PATH`. See Setup                                            |
+| An order is not in "Mis entradas"        | It is still in the queue. The backend lists it when it leaves                                   |
 | An order is not found                    | It belongs to another buyer, or the browser data was cleared                                    |

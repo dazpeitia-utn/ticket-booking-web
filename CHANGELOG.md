@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Event list with search by name and availability of the events on screen.
+- Seat map with keyboard use, a legend, and the changes made by other people.
+- Booking that keeps its idempotency key through retries and reloads, and waits when the backend asks.
+- Checkout with a countdown, payment, a choice of result for the demo, and the changes received.
+- My tickets, with the id and the idempotency key of each order.
 - App shell with a role for each tab, route guards and a page that explains the demo.
 - Typed API client generated from a saved copy of the backend schema.
 - Order page that follows an order live, reconnects, falls back to polling and pauses in hidden tabs.
