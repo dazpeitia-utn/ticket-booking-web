@@ -1,0 +1,14 @@
+# Only the web app. The backend has its own Compose project.
+name: ticket-booking-web
+
+services:
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_ENABLE_LAB: ${VITE_ENABLE_LAB:-true}
+    image: ticket-booking-web:local
+    ports:
+      # The backend only accepts this address.
+      - '127.0.0.1:5173:5173'

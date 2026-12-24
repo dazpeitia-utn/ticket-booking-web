@@ -8,13 +8,14 @@ shows what the backend decides, never a guess.
 
 ## Status
 
-| Slice | Content                                                  | State   |
-| ----- | -------------------------------------------------------- | ------- |
-| 1     | App shell, API client, live order, roles, tests, CI      | Done    |
-| 2     | Events, seat map, checkout, my tickets                   | Done    |
-| Lab   | Concurrency Lab                                          | Done    |
-| 3     | Organizer and operator screens                           | Done    |
-| 4     | End-to-end tests against the backend, Docker, deployment | Planned |
+| Slice | Content                                             | State   |
+| ----- | --------------------------------------------------- | ------- |
+| 1     | App shell, API client, live order, roles, tests, CI | Done    |
+| 2     | Events, seat map, checkout, my tickets              | Done    |
+| Lab   | Concurrency Lab                                     | Done    |
+| 3     | Organizer and operator screens                      | Done    |
+| 4     | End-to-end tests against the backend, Docker        | Done    |
+| 5     | Public deployment, once the backend has an address  | Planned |
 
 ## What you can do
 
@@ -53,6 +54,20 @@ pnpm dev
 
 Open `http://localhost:5173`. The backend only allows this address and port 3000, so
 `127.0.0.1:5173` does not work.
+
+### With Docker
+
+This needs neither Node nor pnpm:
+
+```bash
+docker compose up --build -d
+```
+
+It serves the production build on `http://localhost:5173`, so stop `pnpm dev` first. Stop it with
+`docker compose down`. Vite writes the variables below in the bundle, so changing one needs a new
+build.
+
+### Variables
 
 | Variable              | Default                 | Meaning                                               |
 | --------------------- | ----------------------- | ----------------------------------------------------- |
@@ -95,21 +110,34 @@ Keep it off in a public deployment, because every run holds or sells real seats.
 
 ## Scripts
 
-| Command                                   | What it does                                                        |
-| ----------------------------------------- | ------------------------------------------------------------------- |
-| `pnpm dev`, `pnpm build`, `pnpm preview`  | Develop, build and try the build                                    |
-| `pnpm lint`, `pnpm format`                | ESLint with the layer rules, and Prettier                           |
-| `pnpm steiger`                            | Feature-Sliced Design rules                                         |
-| `pnpm typecheck`                          | TypeScript                                                          |
-| `pnpm test:unit`, `pnpm test:integration` | Vitest. Integration tests run the real routes against MSW           |
-| `pnpm test:mutation`                      | Stryker on the core logic                                           |
-| `pnpm test:e2e`                           | Playwright. Run `pnpm exec playwright install chromium` once before |
-| `pnpm api:update`                         | Saves the live schema and generates its types                       |
-| `pnpm api:check`                          | Checks that the types match the saved schema                        |
+| Command                                   | What it does                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm dev`, `pnpm build`, `pnpm preview`  | Develop, build and try the build                                                      |
+| `pnpm lint`, `pnpm format`                | ESLint with the layer rules, and Prettier                                             |
+| `pnpm steiger`                            | Feature-Sliced Design rules                                                           |
+| `pnpm typecheck`                          | TypeScript                                                                            |
+| `pnpm test:unit`, `pnpm test:integration` | Vitest. Integration tests run the real routes against MSW                             |
+| `pnpm test:mutation`                      | Stryker on the core logic                                                             |
+| `pnpm test:e2e`                           | Playwright without a backend. Run `pnpm exec playwright install chromium` once before |
+| `pnpm test:e2e:backend`                   | Playwright with real purchases. See below                                             |
+| `pnpm api:update`                         | Saves the live schema and generates its types                                         |
+| `pnpm api:check`                          | Checks that the types match the saved schema                                          |
 
 **Mutation testing** changes the code on purpose and expects a test to fail. It covers the API
 errors, the stream parser, the waits, the merge of orders and seats, the
 order follower, the purchase retries, the keyboard moves and the access rules. The build fails under a score of 90. The report is in `reports/mutation/index.html`, and CI uploads it.
+
+**End-to-end tests** buy, pay and resolve failures against the running backend:
+
+```bash
+E2E_ADMIN_KEY=<admin key of the backend> pnpm test:e2e:backend
+```
+
+- They create events called `E2E …` and leave them there, because the API cannot delete events.
+- They take about 45 seconds: the backend retries a charge without an answer for 40.
+- They use whatever serves port 5173, or build the app if nothing does.
+- In GitHub, start them by hand: **Actions → End-to-end tests → Run workflow**. That run builds the
+  backend and the image of this app from scratch.
 
 ## Architecture
 
@@ -123,7 +151,8 @@ Not deployed: the backend has no public address yet. The settings for Cloudflare
 - Build command `pnpm build`, output folder `dist` (`wrangler.jsonc`).
 - Set `VITE_API_URL` before the build. It must use HTTPS.
 - Add the address of the app to `API_CORS_ORIGINS` in the backend.
-- `public/_headers` has the security headers. Limit `connect-src` to the address of the API.
+- `public/_headers` has the security headers, and `docker/nginx.conf` repeats them for the image. Limit
+  `connect-src` to the address of the API in both.
 
 ## Troubleshooting
 

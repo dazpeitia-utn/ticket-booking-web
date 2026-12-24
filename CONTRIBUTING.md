@@ -10,6 +10,7 @@
 - [ ] `pnpm lint`, `pnpm steiger`, `pnpm typecheck` and `pnpm build` pass
 - [ ] `pnpm test:unit` and `pnpm test:integration` pass, and cover the change
 - [ ] `pnpm test:mutation` passes, if you changed a file listed in `stryker.config.mjs`
+- [ ] `pnpm test:e2e:backend` passes, if you changed how the app books, pays or resolves failures
 - [ ] `CHANGELOG.md` has an entry under `[Unreleased]`
 - [ ] `README.md` and `docs/architecture.md` match the code, diagrams included
 - [ ] Pull requests that change a screen have screenshots, also at phone width

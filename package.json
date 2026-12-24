@@ -19,7 +19,8 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:mutation": "stryker run",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=desktop --project=phone",
+    "test:e2e:backend": "playwright test --project=backend",
     "api:update": "node scripts/update-openapi.mjs && pnpm api:generate",
     "api:generate": "openapi-typescript openapi/openapi.json -o src/shared/api/schema.gen.ts",
     "api:check": "openapi-typescript openapi/openapi.json -o src/shared/api/schema.gen.ts --check"
