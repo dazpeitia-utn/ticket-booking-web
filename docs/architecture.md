@@ -212,3 +212,17 @@ Checked in the backend code on 2026-12-23:
 - **Payment results** depend on `PAYMENT_DECLINE_RATE`, `PAYMENT_UNAVAILABLE_RATE` and
   `PAYMENT_TIMEOUT_RATE`, from 0 to 1, in the payment worker. With `API_DEMO_MODE`, the payment also
   accepts a `scenario`.
+
+## Tests
+
+| Level       | What runs                       | What it proves                                         |
+| ----------- | ------------------------------- | ------------------------------------------------------ |
+| Unit        | One module                      | The rules: merging, retries, verdicts                  |
+| Mutation    | Unit tests against changed code | The unit tests notice a mistake                        |
+| Integration | The real routes against MSW     | Every answer of the backend, including rare failures   |
+| Smoke       | A browser, without a backend    | The build starts, and fits a phone                     |
+| End to end  | A browser and the real backend  | Both sides agree about bookings, payments and failures |
+
+End-to-end tests are not part of the checks of a pull request, because they start the whole backend.
+Each test creates its own event and its own buyers, so they run at the same time. The admin key comes
+from `E2E_ADMIN_KEY`, and the workflow creates a new one for each run.

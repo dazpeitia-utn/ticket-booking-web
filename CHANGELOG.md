@@ -20,6 +20,8 @@ All notable changes to this project are documented here. The format is based on
 - Typed API client generated from a saved copy of the backend schema.
 - Order page that follows an order live, reconnects, falls back to polling and pauses in hidden tabs.
 - Unit, integration and mutation tests, a Playwright smoke test, and continuous integration.
+- End-to-end tests against the real backend, and a workflow to run them by hand.
+- Docker image that serves the app without root and with the security headers.
 - Settings for Cloudflare Pages, not deployed yet.
 
 ### Security
