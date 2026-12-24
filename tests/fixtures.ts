@@ -57,3 +57,33 @@ export function makeSummary(
     created_at: '2026-12-23T21:00:00Z',
   };
 }
+
+export function makeDeadLetter(
+  changes: Partial<Schemas['DeadLetterResponse']> = {},
+): Schemas['DeadLetterResponse'] {
+  return {
+    id: 'dead-1',
+    status: 'PENDING',
+    created_at: '2026-12-23T21:00:00Z',
+    message_id: null,
+    topic: 'ticket.payment.requested',
+    partition: 2,
+    offset: 41,
+    retry_count: 3,
+    error_type: 'GatewayTimeoutError',
+    error_message: 'simulated timeout',
+    payload: '{"order_id":"1"}',
+    ...changes,
+  };
+}
+
+export function makeReview(): Schemas['PaymentReviewResponse'] {
+  return {
+    order: makeOrder({ status: 'PAYMENT_REVIEW', version: 4, reason: 'GatewayTimeoutError' }),
+    user_id: 'user-1',
+    payment_id: 'payment-1',
+    amount_cents: 5_000,
+    event_name: EVENT.name,
+    seat_label: 'A-01',
+  };
+}

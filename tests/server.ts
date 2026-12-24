@@ -14,6 +14,9 @@ export const server = setupServer(
       ? HttpResponse.json([])
       : HttpResponse.json(makeError('unauthorized'), { status: 401 }),
   ),
+  http.get(`${API}/ready`, () =>
+    HttpResponse.json({ ready: true, services: { postgres: true, redis: true, kafka: true } }),
+  ),
   http.get(`${API}/v1/events`, () => HttpResponse.json([EVENT])),
   http.get(`${API}/v1/events/${EVENT_ID}`, () => HttpResponse.json(EVENT)),
   http.get(`${API}/v1/events/${EVENT_ID}/seats`, () => HttpResponse.json(makeSeats())),

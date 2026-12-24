@@ -7,10 +7,10 @@ ESLint and Steiger check it.
 
 ```mermaid
 flowchart TD
-    app["app: entry, router, guards"] --> pages["pages: home, events, event-seats, order, tickets, lab, about, coming-soon, not-found"]
+    app["app: entry, router, guards"] --> pages["pages: home, events, event-seats, order, tickets, organizer, event-sales, operator, dead-letters, payment-reviews, lab, about, not-found"]
     pages --> widgets["widgets: app-header"]
-    widgets --> features["features: book-seat, pay-order, run-experiment, switch-role, enter-admin-key"]
-    features --> entities["entities: event, seat, order, session"]
+    widgets --> features["features: book-seat, pay-order, run-experiment, create-event, resolve-dead-letter, resolve-payment-review, switch-role, enter-admin-key"]
+    features --> entities["entities: event, seat, order, dead-letter, session"]
     entities --> shared["shared: api, config, i18n, lib, ui"]
     shared -->|HTTP and server-sent events| backend[(Kafka Ticketing API)]
 ```
@@ -80,6 +80,39 @@ says that a promise was kept with all the evidence: every request had a clear an
 order was read and left the queue, and the seat map agrees. Otherwise the result is inconclusive.
 
 The lab keeps its orders in the state of the page and never writes them in the shared cache.
+
+## Organizer
+
+`POST /v1/admin/events` has no idempotency key, so the app never repeats it. After a lost answer it
+says that the event may exist, and refreshes the list.
+
+The backend has no sales report. `summarizeSales` adds up the prices of the seat map, which refreshes
+every 5 seconds.
+
+## Failed messages and payments in review
+
+A charge with an unknown result leaves a failed message and an order in `PAYMENT_REVIEW`. They are
+resolved separately.
+
+```mermaid
+flowchart TD
+    fail[Charge without a clear result] --> retry[Retry topics]
+    retry -->|Works| confirmed[CONFIRMED, seat sold]
+    retry -->|Out of retries| review[Failed message, order in PAYMENT_REVIEW, seat held]
+    review -->|Replay the message| retry
+    review -->|Discard the message| still[Order still in review, seat still held]
+    still --> manual{Is there a charge?}
+    review --> manual
+    manual -->|Confirm, with its reference| confirmed
+    manual -->|Cancel| failed[PAYMENT_FAILED, seat free]
+```
+
+- Every action explains its effect and asks for confirmation. The list refreshes after any answer.
+- `409` and `404` mean that somebody else was faster. The app says so and closes the dialog.
+- The buyer sees the result a moment later, because the backend reads orders from Redis.
+- `GET /ready` answers `503` with the same body when a service is down, so that is data, not an
+  error. Without an answer, the app shows "Sin datos" instead of the last state.
+- React writes the payload of a message as text, so it cannot add HTML to the page.
 
 ## Following an order
 
@@ -166,7 +199,8 @@ flowchart TD
 
 `AccessGate` shows a page, an offer to switch role, or the form for the admin key. The app checks the
 key by asking for one failed message, because the backend has no endpoint for it. This only guides
-the demo: the backend trusts any `X-User-Id`.
+the demo: the backend trusts any `X-User-Id`. If the backend rejects the key later, the app forgets
+it and shows the form again. The key is never part of a cache key.
 
 ## What the backend does
 
@@ -174,9 +208,7 @@ Checked in the backend code on 2026-12-23:
 
 - **Discarding a failed message** only changes the message. The order stays in `PAYMENT_REVIEW` and
   the seat stays `HELD`. The expiration worker only releases orders in `PENDING_PAYMENT`, and a
-  discarded message cannot be replayed, so it takes manual work to release the seat.
+  discarded message cannot be replayed, so an operator has to confirm or cancel the order.
 - **Payment results** depend on `PAYMENT_DECLINE_RATE`, `PAYMENT_UNAVAILABLE_RATE` and
   `PAYMENT_TIMEOUT_RATE`, from 0 to 1, in the payment worker. With `API_DEMO_MODE`, the payment also
   accepts a `scenario`.
-
-Handling failed messages gets its diagram with its slice.

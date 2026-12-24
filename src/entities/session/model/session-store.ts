@@ -30,6 +30,11 @@ export const useSession = create<Session>()(
   }),
 );
 
+/** Empty only for a moment, when the user forgets the key and the form takes the place of the page. */
+export function useAdminKey(): string {
+  return useSession((session) => session.adminKey) ?? '';
+}
+
 export function setAdminKey(adminKey: string) {
   useSession.setState({ adminKey });
 }

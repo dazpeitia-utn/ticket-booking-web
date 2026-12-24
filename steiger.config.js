@@ -9,4 +9,6 @@ export default defineConfig([
     files: ['./src/features/*', './src/features/**'],
     rules: { 'fsd/insignificant-slice': 'off' },
   },
+  // The rule does not see the features above, and one of them uses this slice too.
+  { files: ['./src/entities/dead-letter/**'], rules: { 'fsd/insignificant-slice': 'off' } },
 ]);

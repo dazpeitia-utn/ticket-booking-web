@@ -4,6 +4,7 @@ export {
   emptySession,
   forgetAdminKey,
   setAdminKey,
+  useAdminKey,
   useSession,
   type Role,
 } from './model/session-store';

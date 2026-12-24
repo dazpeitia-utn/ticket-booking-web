@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import { makeSeats } from '@tests/fixtures';
 
-import { countChanges, countSeats, groupByRow, mergeSeats } from './seats';
+import { countChanges, countSeats, groupByRow, mergeSeats, summarizeSales } from './seats';
 
 test('takes the first map', () => {
   expect(mergeSeats(undefined, makeSeats())).toEqual(makeSeats());
@@ -52,4 +52,18 @@ test('groups the seats by row', () => {
     ['A', ['A-01', 'A-02']],
     ['B', ['B-01', 'B-02']],
   ]);
+});
+
+test('adds up the prices by status', () => {
+  const seats = makeSeats({
+    'A-01': { status: 'SOLD', price_cents: 7_000 },
+    'A-02': { status: 'HELD', price_cents: 1_000 },
+  });
+  expect(summarizeSales(seats)).toEqual({
+    count: { AVAILABLE: 2, HELD: 1, SOLD: 1 },
+    total: 4,
+    soldCents: 7_000,
+    heldCents: 1_000,
+    totalCents: 18_000,
+  });
 });

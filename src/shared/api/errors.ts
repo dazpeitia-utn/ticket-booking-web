@@ -11,6 +11,7 @@ export type KnownErrorCode =
   | 'seat_unavailable'
   | 'idempotency_key_reused'
   | 'invalid_state'
+  | 'gateway_ref_used'
   | 'reservation_expired'
   | 'dead_letter_already_handled'
   | 'invalid_request'
