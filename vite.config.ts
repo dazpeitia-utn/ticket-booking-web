@@ -18,6 +18,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
     restoreMocks: true,
+    env: { VITE_ENABLE_LAB: 'true' },
     projects: [
       {
         extends: true,

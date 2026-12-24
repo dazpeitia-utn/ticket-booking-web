@@ -17,6 +17,8 @@ export default {
     'src/entities/session/model/access.ts',
     'src/features/book-seat/model/attempts.ts',
     'src/features/book-seat/model/submit-booking.ts',
+    'src/features/run-experiment/model/plan.ts',
+    'src/features/run-experiment/model/judge.ts',
   ],
   coverageAnalysis: 'perTest',
   concurrency: 4,
