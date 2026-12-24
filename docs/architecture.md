@@ -7,9 +7,9 @@ ESLint and Steiger check it.
 
 ```mermaid
 flowchart TD
-    app["app: entry, router, guards"] --> pages["pages: home, events, event-seats, order, tickets, organizer, event-sales, operator, dead-letters, payment-reviews, lab, about, not-found"]
+    app["app: entry, router, guards"] --> pages["pages: home, log-in, events, event-seats, order, tickets, organizer, event-sales, operator, dead-letters, payment-reviews, lab, about, not-found"]
     pages --> widgets["widgets: app-header"]
-    widgets --> features["features: book-seat, pay-order, run-experiment, create-event, resolve-dead-letter, resolve-payment-review, switch-role, enter-admin-key"]
+    widgets --> features["features: book-seat, pay-order, run-experiment, create-event, resolve-dead-letter, resolve-payment-review, authenticate"]
     features --> entities["entities: event, seat, order, dead-letter, session"]
     entities --> shared["shared: api, config, i18n, lib, ui"]
     shared -->|HTTP and server-sent events| backend[(Kafka Ticketing API)]
@@ -17,10 +17,9 @@ flowchart TD
 
 | Data                         | Where it lives                                           |
 | ---------------------------- | -------------------------------------------------------- |
-| Purchases without an answer  | `localStorage`, one for each buyer and event             |
+| Purchases without an answer  | `localStorage`, one for each user and event              |
 | Orders and other server data | TanStack Query cache                                     |
-| Role, buyer and admin key    | Zustand, saved in `sessionStorage`. Each tab has its own |
-| Ids of the demo buyers       | `localStorage`, shared by the tabs                       |
+| Token, user and role         | Zustand, saved in `sessionStorage`. Each tab has its own |
 
 ## Booking a seat
 
@@ -50,6 +49,7 @@ sequenceDiagram
 | `409 seat_unavailable`     | Refreshes the map. After a lost answer, asks once more first | Finished |
 | `429`                      | Waits for `Retry-After`, twice at most                       | Kept     |
 | `503`, or no answer        | Three retries. Then the user repeats or leaves it            | Kept     |
+| `401 unauthorized`         | Asks to log in. The same user continues the purchase         | Kept     |
 | Reload during the purchase | Continues alone within 2 minutes. Later, asks first          | Kept     |
 
 ## Seat map
@@ -70,10 +70,15 @@ pay. After any failed payment the app reads the order again, so paying twice sho
 
 ## Concurrency Lab
 
-`run-experiment` has three parts: `planRequests` builds the bookings, `runExperiment` sends and
-follows them, and `judge` decides. Every run creates new user ids, so it never touches the orders of
-the demo buyers. It never retries, because each answer is a result, and it polls the orders: one
-stream for each would use every connection of the browser.
+`run-experiment` has four parts: `planRequests` builds the bookings, `createGuests` opens a guest session
+for each person, `runExperiment` sends and follows the bookings, and `judge` decides. Every session is
+ready before the first booking, so the race is fair. If the backend limits the guests, the lab waits for
+the longest `Retry-After` and creates the missing ones.
+
+The guests are not the user of the page: each request brings its own token, and a guest that the
+backend rejects does not end the session of the user. Bookings are never retried, because each answer
+is a result, and the lab polls the orders: one stream for each would use every connection of the
+browser.
 
 `judge` looks for broken promises first, and they count even if some answers are missing. It only
 says that a promise was kept with all the evidence: every request had a clear answer, every accepted
@@ -195,16 +200,52 @@ flowchart TD
 - `ConnectionError`: no answer in 10 seconds, so the result is unknown.
 - Reads are repeated twice after a `ConnectionError` or a `5xx`.
 
-## Access
+## Sessions and access
 
-`AccessGate` shows a page, an offer to switch role, or the form for the admin key. The app checks the
-key by asking for one failed message, because the backend has no endpoint for it. This only guides
-the demo: the backend trusts any `X-User-Id`. If the backend rejects the key later, the app forgets
-it and shows the form again. The key is never part of a cache key.
+The backend returns a token, the user and the role. `entities/session` keeps them, and gives the token
+to the client of `shared/api`, which cannot import a higher layer.
+
+| Client       | Used for                                    | Sends the token                             |
+| ------------ | ------------------------------------------- | ------------------------------------------- |
+| `api`        | Events, seats, state, log in and sign up    | Never. It also avoids a CORS preflight      |
+| `userApi`    | Bookings, orders, `/v1/auth/me` and `admin` | Yes, or the one that the request brings     |
+| `openStream` | The live stream                             | Yes. `EventSource` cannot, so it uses fetch |
+
+```mermaid
+flowchart TD
+    open[Open a page] --> public{Public?}
+    public -->|Yes| show[Show it]
+    public -->|No| session{Session?}
+    session -->|No| login[Log in form, same address]
+    login --> session
+    session -->|Yes| role{Role is enough?}
+    role -->|No| other[Offer another account]
+    role -->|Yes| show
+    show -->|401 unauthorized for the current token| ended[Forget the session]
+    ended --> login
+```
+
+- `AccessGate` only chooses what to show. The backend checks the token in every request, and the stored
+  role in every request of `/v1/admin`.
+- Only the backend ends a session: the clock of the device can be wrong, so the app does not look at
+  `expires_at` for this. When it opens, it asks `GET /v1/auth/me` whether a saved token still works.
+- A late `401` for an old token is ignored, so it cannot end a newer session.
+- `401 invalid_credentials` is a wrong password, not the end of a session.
+- When the user changes, `forgetUserData` removes every query from the cache except events and seats.
+- A login is not a mutation of TanStack Query, which would keep the password in its cache.
+- After logging in at `/login`, the way back comes from the state of the history. It is not in the
+  address, so a link from outside cannot choose it.
+- After `429`, the form stays disabled for the seconds of `Retry-After`.
+- After `403 demo_mode_disabled`, the guest button goes away until the page reloads. The backend has no
+  other way to say that it takes no guests.
+
+`sessionStorage` can be read by any script of the page, so an injected script could take the token. The
+content security policy only allows scripts of the app, and the token lasts one hour. An `HttpOnly`
+cookie would be safer, but the backend does not offer one.
 
 ## What the backend does
 
-Checked in the backend code on 2026-12-23:
+Checked in the backend code on 2026-12-24:
 
 - **Discarding a failed message** only changes the message. The order stays in `PAYMENT_REVIEW` and
   the seat stays `HELD`. The expiration worker only releases orders in `PENDING_PAYMENT`, and a
@@ -224,5 +265,6 @@ Checked in the backend code on 2026-12-23:
 | End to end  | A browser and the real backend  | Both sides agree about bookings, payments and failures |
 
 End-to-end tests are not part of the checks of a pull request, because they start the whole backend.
-Each test creates its own event and its own buyers, so they run at the same time. The admin key comes
-from `E2E_ADMIN_KEY`, and the workflow creates a new one for each run.
+Each test creates its own event and its own guests, so they run at the same time. The operator logs in
+once, in `operator.setup.ts`, and the tests share that session. Its password comes from
+`E2E_OPERATOR_PASSWORD`, and the workflow creates a new one for each run.
