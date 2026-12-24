@@ -1,4 +1,4 @@
-import type { Order, OrderSummary } from './order';
+import type { Order } from './order';
 
 /**
  * Orders arrive from the stream, the polling and the payment, in any order. The highest version
@@ -13,10 +13,10 @@ export function mergeOrder(current: Order | undefined, incoming: Order): Order {
 }
 
 /** Takes the new list, but no order goes back to an older version. */
-export function mergeSummaries(
-  current: OrderSummary[] | undefined,
-  incoming: OrderSummary[],
-): OrderSummary[] {
+export function mergeSummaries<T extends { order: Order }>(
+  current: T[] | undefined,
+  incoming: T[],
+): T[] {
   const known = new Map(current?.map(({ order }) => [order.order_id, order]));
   return incoming.map((summary) => ({
     ...summary,

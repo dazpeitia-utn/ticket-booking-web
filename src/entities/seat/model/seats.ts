@@ -19,6 +19,19 @@ export function countSeats(seats: Seat[]): SeatCount {
   return count;
 }
 
+/** The backend has no sales report, so this adds up the prices of the seat map. */
+export function summarizeSales(seats: Seat[]) {
+  const cents: SeatCount = { AVAILABLE: 0, HELD: 0, SOLD: 0 };
+  for (const { status, price_cents } of seats) cents[status] += price_cents;
+  return {
+    count: countSeats(seats),
+    total: seats.length,
+    soldCents: cents.SOLD,
+    heldCents: cents.HELD,
+    totalCents: cents.AVAILABLE + cents.HELD + cents.SOLD,
+  };
+}
+
 /** Counts the seats that moved to each status, except the one of this user. */
 export function countChanges(
   before: Seat[],

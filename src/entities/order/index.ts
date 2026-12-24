@@ -6,6 +6,14 @@ export {
   saveOrder,
   type BookingRequest,
 } from './api/order-api';
+export {
+  cancelReview,
+  confirmReview,
+  MAX_REVIEWS,
+  paymentReviewKeys,
+  usePaymentReviews,
+  type PaymentReview,
+} from './api/payment-review-api';
 export type { OrderConnection } from './model/follow-order';
 export {
   isActive,

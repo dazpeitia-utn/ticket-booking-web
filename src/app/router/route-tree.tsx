@@ -1,7 +1,6 @@
 import { Outlet, type RouteObject } from 'react-router';
 
 import { AboutPage } from '@/pages/about';
-import { ComingSoonPage } from '@/pages/coming-soon';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
 import { env, routes } from '@/shared/config';
@@ -46,28 +45,64 @@ export const routeTree: RouteObject[] = [
         ],
       },
       {
-        path: routes.organizer,
         element: (
           <AccessGate role="organizer" needsAdminKey>
-            <ComingSoonPage screen={texts.nav.organizer} />
+            <Outlet />
           </AccessGate>
         ),
+        children: [
+          {
+            path: routes.organizer,
+            lazy: async () => ({ Component: (await import('@/pages/organizer')).OrganizerPage }),
+          },
+        ],
       },
       {
-        path: routes.operator,
+        element: (
+          <AccessGate role="organizer">
+            <Outlet />
+          </AccessGate>
+        ),
+        children: [
+          {
+            path: routes.eventSales(':eventId'),
+            lazy: async () => ({ Component: (await import('@/pages/event-sales')).EventSalesPage }),
+          },
+        ],
+      },
+      {
         element: (
           <AccessGate role="operator">
-            <ComingSoonPage screen={texts.nav.operator} />
+            <Outlet />
           </AccessGate>
         ),
+        children: [
+          {
+            path: routes.operator,
+            lazy: async () => ({ Component: (await import('@/pages/operator')).OperatorPage }),
+          },
+        ],
       },
       {
-        path: routes.deadLetters,
         element: (
           <AccessGate role="operator" needsAdminKey>
-            <ComingSoonPage screen={texts.nav.deadLetters} />
+            <Outlet />
           </AccessGate>
         ),
+        children: [
+          {
+            path: routes.deadLetters,
+            lazy: async () => ({
+              Component: (await import('@/pages/dead-letters')).DeadLettersPage,
+            }),
+          },
+          {
+            path: routes.paymentReviews,
+            lazy: async () => ({
+              Component: (await import('@/pages/payment-reviews')).PaymentReviewsPage,
+            }),
+          },
+        ],
       },
       ...(env.isLabEnabled
         ? [

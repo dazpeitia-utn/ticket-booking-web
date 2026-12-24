@@ -15,6 +15,7 @@ const links: Record<Role, { to: string; label: string }[]> = {
   operator: [
     { to: routes.operator, label: texts.nav.operator },
     { to: routes.deadLetters, label: texts.nav.deadLetters },
+    { to: routes.paymentReviews, label: texts.nav.paymentReviews },
   ],
 };
 
