@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Organizer screens: create an event with a preview, and see its occupancy and expected revenue.
+- Operator screens: state of the services, failed messages and payments in review.
 - Concurrency Lab, behind `VITE_ENABLE_LAB`: three experiments with real bookings and a verdict.
 - Event list with search by name and availability of the events on screen.
 - Seat map with keyboard use, a legend, and the changes made by other people.

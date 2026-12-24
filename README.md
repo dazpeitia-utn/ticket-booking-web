@@ -13,10 +13,30 @@ shows what the backend decides, never a guess.
 | 1     | App shell, API client, live order, roles, tests, CI      | Done    |
 | 2     | Events, seat map, checkout, my tickets                   | Done    |
 | Lab   | Concurrency Lab                                          | Done    |
-| 3     | Organizer and operator screens                           | Planned |
+| 3     | Organizer and operator screens                           | Done    |
 | 4     | End-to-end tests against the backend, Docker, deployment | Planned |
 
-Pages that do not exist yet say so in the app.
+## What you can do
+
+| Role      | Screens                                                                                      |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Buyer     | Find an event, choose a seat on the map, pay before the time ends, see my tickets            |
+| Organizer | Create an event with a preview, see its occupancy and expected revenue                       |
+| Operator  | See the state of the services, replay or discard failed messages, resolve payments in review |
+| Anyone    | Run the Concurrency Lab, if it is on                                                         |
+
+The page "Cómo funciona" explains the flow in Spanish inside the app.
+
+## Where to read more
+
+| Question                                      | Where                                                                                             |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| What does each endpoint do?                   | Swagger UI, at `http://localhost:8000/docs` with the backend running                              |
+| How does this app work inside?                | [docs/architecture.md](docs/architecture.md)                                                      |
+| How do I run the backend?                     | [Its README](https://github.com/dazpeitia-utn/kafka-ticketing#quickstart)                         |
+| What happens in a purchase, step by step?     | [Sequence diagrams](https://github.com/dazpeitia-utn/kafka-ticketing/blob/main/docs/sequences.md) |
+| How do errors, payments and live status work? | [API guide](https://github.com/dazpeitia-utn/kafka-ticketing/blob/main/docs/api.md)               |
+| How do I contribute?                          | [CONTRIBUTING.md](CONTRIBUTING.md)                                                                |
 
 ## Setup
 
@@ -34,22 +54,29 @@ pnpm dev
 Open `http://localhost:5173`. The backend only allows this address and port 3000, so
 `127.0.0.1:5173` does not work.
 
-| Variable          | Default                 | Meaning                                               |
-| ----------------- | ----------------------- | ----------------------------------------------------- |
-| `VITE_API_URL`    | `http://localhost:8000` | Address of the backend                                |
-| `VITE_CURRENCY`   | `ARS`                   | Currency of the prices. The backend only stores cents |
-| `VITE_ENABLE_LAB` | `false`                 | Shows the Concurrency Lab. `.env.example` turns it on |
+| Variable              | Default                 | Meaning                                               |
+| --------------------- | ----------------------- | ----------------------------------------------------- |
+| `VITE_API_URL`        | `http://localhost:8000` | Address of the backend                                |
+| `VITE_CURRENCY`       | `ARS`                   | Currency of the prices. The backend only stores cents |
+| `VITE_PROMETHEUS_URL` | `http://localhost:9090` | Link for operators                                    |
+| `VITE_KAFKA_UI_URL`   | `http://localhost:8080` | Link for operators                                    |
+| `VITE_ENABLE_LAB`     | `false`                 | Shows the Concurrency Lab. `.env.example` turns it on |
 
 Every `VITE_` value is public. The admin key is typed in the app and stays in the tab.
 
 ## Try it
 
-1. Create an event in the backend: `docker compose exec api ticketing create-event "Summer Festival"`.
+1. Enter as Organización and create an event. The local admin key of the backend is in its README.
 2. Open the app in two tabs. Enter as Ana in one and as Bruno in the other.
 3. Choose the same seat in both and book it at the same time. Only one gets it.
 4. Pay, and choose the result of the charge. The other tab sees the seat change by itself.
 
 ![Seat map after losing a seat](docs/screenshots/seat-map.png)
+
+To see a failure, pay with the result "Sin respuesta del banco" or "Banco caído" and wait 40 seconds. Then
+enter as Operación and resolve it.
+
+![Payments in review](docs/screenshots/payment-reviews.png)
 
 ## Concurrency Lab
 
