@@ -15,6 +15,11 @@ const held = makeOrder({
 
 beforeEach(() => useSession.setState({ role: 'buyer', buyer: 'ana' }));
 
+/** The status is also in the history, so this looks at the region that is read aloud. */
+async function expectStatus(label: string) {
+  await waitFor(() => expect(screen.getAllByRole('status')[0]).toHaveTextContent(label));
+}
+
 function setVisibility(state: DocumentVisibilityState) {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
   act(() => void document.dispatchEvent(new Event('visibilitychange')));
@@ -30,12 +35,12 @@ test('follows an order from the queue to the ticket', async () => {
   expect([...backend.userIds]).toEqual([getBuyerId('ana')]);
 
   act(() => backend.push(held));
-  expect(await screen.findByText('Falta pagar')).toBeVisible();
+  await expectStatus('Falta pagar');
   act(() => backend.push(makeOrder({ status: 'PAYMENT_PROCESSING', version: 2 })));
-  expect(await screen.findByText('Procesando el pago')).toBeVisible();
+  await expectStatus('Procesando el pago');
   act(() => backend.push(held)); // Late and old.
   act(() => backend.push(makeOrder({ status: 'CONFIRMED', version: 3 })));
-  expect(await screen.findByText('Confirmado')).toBeVisible();
+  await expectStatus('Confirmado');
   expect(screen.getByRole('status')).toHaveTextContent('La entrada es tuya.');
   expect(screen.getByText('Estado final')).toBeVisible();
   expect(backend.streamRequests).toBe(1);
@@ -44,7 +49,7 @@ test('follows an order from the queue to the ticket', async () => {
 test('an order under review never offers to pay', async () => {
   serveOrder(makeOrder({ status: 'PAYMENT_REVIEW', version: 3, reason: 'GatewayTimeoutError' }));
   renderApp(address);
-  expect(await screen.findByText('Pago en revisión')).toBeVisible();
+  await expectStatus('Pago en revisión');
   expect(screen.getByText('Motivo: GatewayTimeoutError')).toBeVisible();
   expect(screen.queryByRole('button', { name: /pagar/i })).not.toBeInTheDocument();
 });
@@ -73,12 +78,12 @@ test('falls back to polling when the stream does not work', async () => {
   const backend = serveOrder(held);
   backend.streamStatus = 503;
   renderApp(address);
-  await screen.findByText('Falta pagar');
+  await expectStatus('Falta pagar');
   await act(() => vi.advanceTimersByTimeAsync(20_000));
   expect(screen.getByText('Actualizando cada 3 segundos')).toBeVisible();
   backend.order = makeOrder({ status: 'EXPIRED', version: 2 });
   await act(() => vi.advanceTimersByTimeAsync(3_500));
-  expect(await screen.findByText('Vencido')).toBeVisible();
+  await expectStatus('Vencido');
 });
 
 test('a hidden tab gives its connection back', async () => {
@@ -115,5 +120,5 @@ test('shows an error that can be retried', async () => {
   expect(backend.pollRequests).toBe(3);
   backend.pollStatus = 200;
   await user.click(retry);
-  expect(await screen.findByText('Falta pagar')).toBeVisible();
+  await expectStatus('Falta pagar');
 });

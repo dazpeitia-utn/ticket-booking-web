@@ -11,9 +11,10 @@ import { OrderSummary } from './order-summary';
 export function OrderPage() {
   const { orderId = '' } = useParams();
   const buyer = useSession((session) => session.buyer);
-  const { data: order, error, refetch, connection } = useLiveOrder(getBuyerId(buyer), orderId);
+  const userId = getBuyerId(buyer);
+  const { data: order, error, refetch, connection } = useLiveOrder(userId, orderId);
 
-  if (order) return <OrderSummary order={order} connection={connection} />;
+  if (order) return <OrderSummary userId={userId} order={order} connection={connection} />;
   // An address that is not a UUID gets `invalid_request`.
   if (hasErrorCode(error, 'order_not_found', 'invalid_request')) {
     return (

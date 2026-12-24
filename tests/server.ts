@@ -3,7 +3,7 @@ import { setupServer } from 'msw/node';
 
 import type { Schemas } from '@/shared/api';
 
-import { makeError } from './fixtures';
+import { EVENT, EVENT_ID, makeError, makeSeats } from './fixtures';
 
 export const API = 'http://localhost:8000';
 export const ADMIN_KEY = 'test-admin-key';
@@ -14,7 +14,15 @@ export const server = setupServer(
       ? HttpResponse.json([])
       : HttpResponse.json(makeError('unauthorized'), { status: 401 }),
   ),
+  http.get(`${API}/v1/events`, () => HttpResponse.json([EVENT])),
+  http.get(`${API}/v1/events/${EVENT_ID}`, () => HttpResponse.json(EVENT)),
+  http.get(`${API}/v1/events/${EVENT_ID}/seats`, () => HttpResponse.json(makeSeats())),
+  http.get(`${API}/v1/orders`, () => HttpResponse.json([])),
 );
+
+export function answerWithError(status: number, code: string, headers: HeadersInit = {}) {
+  return HttpResponse.json(makeError(code), { status, headers });
+}
 
 /** A backend with one order. The test changes it and pushes changes to the open streams. */
 export function serveOrder(initial: Schemas['OrderResponse']) {
