@@ -4,7 +4,7 @@ import { api, openStream, readSse, unwrap } from '@/shared/api';
 
 import type { StreamHandlers } from '../model/follow-order';
 import { mergeOrder } from '../model/merge-order';
-import { orderSchema, type Order, type OrderSummary } from '../model/order';
+import { orderSchema, type Order, type OrderSummary, type PaymentScenario } from '../model/order';
 
 export const orderKeys = {
   list: (userId: string) => ['orders', userId] as const,
@@ -32,6 +32,41 @@ export function getOrder(userId: string, orderId: string, signal: AbortSignal): 
     api.GET('/v1/orders/{order_id}', {
       params: { path: { order_id: orderId }, header: { 'X-User-Id': userId } },
       signal,
+    }),
+  );
+}
+
+export type BookingRequest = {
+  userId: string;
+  eventId: string;
+  seatId: string;
+  /** The same key always gets the same order. */
+  idempotencyKey: string;
+};
+
+export function bookSeat({
+  userId,
+  eventId,
+  seatId,
+  idempotencyKey,
+}: BookingRequest): Promise<Order> {
+  return unwrap(
+    api.POST('/v1/bookings', {
+      params: { header: { 'X-User-Id': userId, 'Idempotency-Key': idempotencyKey } },
+      body: { event_id: eventId, seat_id: seatId },
+    }),
+  );
+}
+
+export function payOrder(
+  userId: string,
+  orderId: string,
+  scenario: PaymentScenario | null = null,
+): Promise<Order> {
+  return unwrap(
+    api.POST('/v1/orders/{order_id}/payment', {
+      params: { path: { order_id: orderId }, header: { 'X-User-Id': userId } },
+      ...(scenario && { body: { scenario } }),
     }),
   );
 }
