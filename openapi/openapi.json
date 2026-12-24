@@ -1232,6 +1232,346 @@
         }
       }
     },
+    "/v1/admin/payment-reviews": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List payments in review",
+        "description": "Return the orders in `PAYMENT_REVIEW`, those that wait the longest first.\n\nNobody knows whether these users were charged, so their seats stay held. Replay the failed\nmessage to charge again safely, or check the gateway and resolve the order by hand.",
+        "operationId": "list_payment_reviews_v1_admin_payment_reviews_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Most orders to return",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most orders to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentReviewResponse"
+                  },
+                  "title": "Response List Payment Reviews V1 Admin Payment Reviews Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/payment-reviews/{order_id}/confirm": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Confirm an order in review",
+        "description": "Sell the seat, because the charge is in the gateway. It cannot be undone.\n\nReturns `409` if the order is not in review, for example while a replay is charging it.",
+        "operationId": "confirm_payment_review_v1_admin_payment_reviews__order_id__confirm_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Order",
+              "examples": [
+                "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+              ],
+              "title": "Order Id"
+            },
+            "description": "Order"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmReviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/payment-reviews/{order_id}/cancel": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Cancel an order in review",
+        "description": "Release the seat. It cannot be undone.\n\nDo it only after checking in the gateway that the user was not charged, or after refunding\nthem. The order ends in `PAYMENT_FAILED`, with the reason `CANCELLED_BY_OPERATOR`. Returns\n`409` if the order is not in review, for example while a replay is charging it.",
+        "operationId": "cancel_payment_review_v1_admin_payment_reviews__order_id__cancel_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Order",
+              "examples": [
+                "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+              ],
+              "title": "Order Id"
+            },
+            "description": "Order"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1338,6 +1678,25 @@
           "seat_id"
         ],
         "title": "BookingRequest"
+      },
+      "ConfirmReviewRequest": {
+        "properties": {
+          "gateway_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Gateway Ref",
+            "description": "Reference of the charge in the payment gateway",
+            "examples": [
+              "ch_3PqX7c2eZvKYlo2C"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "gateway_ref"
+        ],
+        "title": "ConfirmReviewRequest"
       },
       "CreateEventRequest": {
         "properties": {
@@ -1873,6 +2232,72 @@
         },
         "type": "object",
         "title": "PaymentRequest"
+      },
+      "PaymentReviewResponse": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderResponse",
+            "description": "The order. `reason` holds the last error and `updated_at` when it got here",
+            "examples": [
+              {
+                "order_id": "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053",
+                "status": "PAYMENT_REVIEW"
+              }
+            ]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id",
+            "description": "Buyer",
+            "examples": [
+              "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+            ]
+          },
+          "payment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Payment Id",
+            "description": "Idempotency key of the charge. Search for it in the payment gateway",
+            "examples": [
+              "6d0f2b8e-4c1a-5e97-b3f8-0a7c5d2e9146"
+            ]
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents",
+            "description": "Amount of the charge in cents",
+            "examples": [
+              5000
+            ]
+          },
+          "event_name": {
+            "type": "string",
+            "title": "Event Name",
+            "description": "Name of the event",
+            "examples": [
+              "Summer Festival"
+            ]
+          },
+          "seat_label": {
+            "type": "string",
+            "title": "Seat Label",
+            "description": "Row and number of the seat",
+            "examples": [
+              "A-01"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "user_id",
+          "payment_id",
+          "amount_cents",
+          "event_name",
+          "seat_label"
+        ],
+        "title": "PaymentReviewResponse"
       },
       "PaymentScenario": {
         "type": "string",

@@ -263,6 +263,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/payment-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List payments in review
+         * @description Return the orders in `PAYMENT_REVIEW`, those that wait the longest first.
+         *
+         *     Nobody knows whether these users were charged, so their seats stay held. Replay the failed
+         *     message to charge again safely, or check the gateway and resolve the order by hand.
+         */
+        get: operations["list_payment_reviews_v1_admin_payment_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payment-reviews/{order_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an order in review
+         * @description Sell the seat, because the charge is in the gateway. It cannot be undone.
+         *
+         *     Returns `409` if the order is not in review, for example while a replay is charging it.
+         */
+        post: operations["confirm_payment_review_v1_admin_payment_reviews__order_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/payment-reviews/{order_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an order in review
+         * @description Release the seat. It cannot be undone.
+         *
+         *     Do it only after checking in the gateway that the user was not charged, or after refunding
+         *     them. The order ends in `PAYMENT_FAILED`, with the reason `CANCELLED_BY_OPERATOR`. Returns
+         *     `409` if the order is not in review, for example while a replay is charging it.
+         */
+        post: operations["cancel_payment_review_v1_admin_payment_reviews__order_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -343,6 +412,15 @@ export interface components {
              * @example 5b1e2c9a-3f47-4d18-8c6b-7a9d0e4f2b31
              */
             seat_id: string;
+        };
+        /** ConfirmReviewRequest */
+        ConfirmReviewRequest: {
+            /**
+             * Gateway Ref
+             * @description Reference of the charge in the payment gateway
+             * @example ch_3PqX7c2eZvKYlo2C
+             */
+            gateway_ref: string;
         };
         /** CreateEventRequest */
         CreateEventRequest: {
@@ -644,6 +722,49 @@ export interface components {
              * @example DECLINED
              */
             scenario?: components["schemas"]["PaymentScenario"] | null;
+        };
+        /** PaymentReviewResponse */
+        PaymentReviewResponse: {
+            /**
+             * @description The order. `reason` holds the last error and `updated_at` when it got here
+             * @example {
+             *       "order_id": "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053",
+             *       "status": "PAYMENT_REVIEW"
+             *     }
+             */
+            order: components["schemas"]["OrderResponse"];
+            /**
+             * User Id
+             * Format: uuid
+             * @description Buyer
+             * @example 3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02
+             */
+            user_id: string;
+            /**
+             * Payment Id
+             * Format: uuid
+             * @description Idempotency key of the charge. Search for it in the payment gateway
+             * @example 6d0f2b8e-4c1a-5e97-b3f8-0a7c5d2e9146
+             */
+            payment_id: string;
+            /**
+             * Amount Cents
+             * @description Amount of the charge in cents
+             * @example 5000
+             */
+            amount_cents: number;
+            /**
+             * Event Name
+             * @description Name of the event
+             * @example Summer Festival
+             */
+            event_name: string;
+            /**
+             * Seat Label
+             * @description Row and number of the seat
+             * @example A-01
+             */
+            seat_label: string;
         };
         /**
          * PaymentScenario
@@ -1610,6 +1731,287 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The admin key is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "invalid admin key",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It does not exist, or belongs to another user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "order_not_found",
+                     *       "message": "order not found",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "seat_unavailable",
+                     *       "message": "seat A-01 is taken",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "invalid_request",
+                     *       "message": "the request is invalid",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_payment_reviews_v1_admin_payment_reviews_get: {
+        parameters: {
+            query?: {
+                /** @description Most orders to return */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReviewResponse"][];
+                };
+            };
+            /** @description The admin key is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "invalid admin key",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "invalid_request",
+                     *       "message": "the request is invalid",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    confirm_payment_review_v1_admin_payment_reviews__order_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Order */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description The admin key is missing or wrong */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "invalid admin key",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It does not exist, or belongs to another user */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "order_not_found",
+                     *       "message": "order not found",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description It conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "seat_unavailable",
+                     *       "message": "seat A-01 is taken",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "invalid_request",
+                     *       "message": "the request is invalid",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_payment_review_v1_admin_payment_reviews__order_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Order */
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderResponse"];
+                };
             };
             /** @description The admin key is missing or wrong */
             401: {
