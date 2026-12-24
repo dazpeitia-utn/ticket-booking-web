@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+dist
+coverage
+reports
+playwright-report
+test-results
+src/shared/api/schema.gen.ts
+openapi/openapi.json
+.claude/

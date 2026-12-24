@@ -1,0 +1,2015 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kafka Ticketing API",
+    "summary": "Event-driven ticket booking",
+    "description": "\nSells each seat exactly once, even when many users want it at the same time.\n\n1. **Book a seat.** The booking goes to a queue and you get an order.\n2. **Follow the order**, live or on demand, until the seat is held or the booking is rejected.\n3. **Pay** before `expires_at`, and keep following the order until it is final.\n\nErrors always have the same body, with a stable `code`.\n",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/events": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "List events",
+        "description": "Return the events on sale, those that start first at the top.",
+        "operationId": "list_events_v1_events_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most events to return",
+              "default": 20,
+              "title": "Limit"
+            },
+            "description": "Most events to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EventResponse"
+                  },
+                  "title": "Response List Events V1 Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{event_id}": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Get an event",
+        "description": "Return the name and date of one event. Its seats have their own endpoint.",
+        "operationId": "get_event_v1_events__event_id__get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Event",
+              "examples": [
+                "0d7f4c1e-8a53-4b36-9f0e-2f1c7d5b8a10"
+              ],
+              "title": "Event Id"
+            },
+            "description": "Event"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{event_id}/seats": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Get the seat map",
+        "description": "Return every seat of the event with its status, sorted by label.\n\nThe map can be a moment behind, so a seat shown as `AVAILABLE` may already be taken.",
+        "operationId": "get_seat_map_v1_events__event_id__seats_get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Event",
+              "examples": [
+                "0d7f4c1e-8a53-4b36-9f0e-2f1c7d5b8a10"
+              ],
+              "title": "Event Id"
+            },
+            "description": "Event"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeatResponse"
+                  },
+                  "title": "Response Get Seat Map V1 Events  Event Id  Seats Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bookings": {
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Book a seat",
+        "description": "Put a booking in the queue and return its order.\n\nA `202` does not mean that the seat is yours. Follow the order until it leaves `QUEUED`:\n`PENDING_PAYMENT` means that the seat is held, and `REJECTED` explains why it is not.",
+        "operationId": "book_seat_v1_bookings_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "User making the request. The demo trusts it, it is not real authentication",
+              "examples": [
+                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "User making the request. The demo trusts it, it is not real authentication"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Unique text for this purchase. Repeat it to retry safely: the same key always returns the same order",
+              "examples": [
+                "b7d2f0c8-purchase-1"
+              ],
+              "title": "Idempotency-Key"
+            },
+            "description": "Unique text for this purchase. Repeat it to retry safely: the same key always returns the same order"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The booking is in the queue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "List my orders",
+        "description": "Return the orders of the user, newest first, with their event and seat.\n\nAn order appears once it leaves `QUEUED`. Until then, use **Get an order**.",
+        "operationId": "list_orders_v1_orders_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Most orders to return",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most orders to return"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "User making the request. The demo trusts it, it is not real authentication",
+              "examples": [
+                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "User making the request. The demo trusts it, it is not real authentication"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSummaryResponse"
+                  },
+                  "title": "Response List Orders V1 Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{order_id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get an order",
+        "description": "Return the current status of the order and, while it waits, its place in the queue.",
+        "operationId": "get_order_v1_orders__order_id__get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Order",
+              "examples": [
+                "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+              ],
+              "title": "Order Id"
+            },
+            "description": "Order"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "User making the request. The demo trusts it, it is not real authentication",
+              "examples": [
+                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "User making the request. The demo trusts it, it is not real authentication"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{order_id}/stream": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Follow an order live",
+        "description": "Send the order now and after every change, as server-sent events.\n\nEach `order` event carries the same JSON as **Get an order**, without the queue position. The\nstream ends when the status is final. If it ends earlier, connect again.\n\nThe browser `EventSource` cannot send headers. Read this endpoint with `fetch`.",
+        "operationId": "stream_order_v1_orders__order_id__stream_get",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Order",
+              "examples": [
+                "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+              ],
+              "title": "Order Id"
+            },
+            "description": "Order"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "User making the request. The demo trusts it, it is not real authentication",
+              "examples": [
+                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "User making the request. The demo trusts it, it is not real authentication"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-sent events, one per change of status",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "id: 1\nevent: order\ndata: {\"status\": \"PENDING_PAYMENT\"}\n\n"
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{order_id}/payment": {
+      "post": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Pay an order",
+        "description": "Request the payment of an order in `PENDING_PAYMENT`.\n\nFrom this moment the order cannot expire. The charge is simulated, so no card is needed.\nPaying twice returns `409`.\n\nThe body is optional. In demo mode, its `scenario` chooses the result of the charge.",
+        "operationId": "pay_order_v1_orders__order_id__payment_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Order",
+              "examples": [
+                "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+              ],
+              "title": "Order Id"
+            },
+            "description": "Order"
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "User making the request. The demo trusts it, it is not real authentication",
+              "examples": [
+                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+              ],
+              "title": "X-User-Id"
+            },
+            "description": "User making the request. The demo trusts it, it is not real authentication"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PaymentRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The payment was requested",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The demo mode is off",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "demo_mode_disabled",
+                  "message": "payment results can only be chosen in demo mode",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/events": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Create an event",
+        "description": "Put an event on sale with `rows` x `seats_per_row` seats, all at the same price.",
+        "operationId": "create_event_v1_admin_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/dead-letters": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "List failed messages",
+        "description": "Return the messages that reached the dead letter queue, oldest first.",
+        "operationId": "list_dead_letters_v1_admin_dead_letters_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DeadLetterStatus",
+              "description": "Only messages with this status",
+              "default": "PENDING"
+            },
+            "description": "Only messages with this status"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "description": "Most messages to return",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Most messages to return"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DeadLetterResponse"
+                  },
+                  "title": "Response List Dead Letters V1 Admin Dead Letters Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/dead-letters/{dead_letter_id}/replay": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Replay a failed message",
+        "description": "Send the message back to its original topic, with all its retries available again.\n\nUse it once the cause of the failure is fixed. A payment is never charged twice.",
+        "operationId": "replay_dead_letter_v1_admin_dead_letters__dead_letter_id__replay_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dead_letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Failed message",
+              "examples": [
+                "91c4e6d2-7b08-4a5f-b3d1-6e2f8a0c5d74"
+              ],
+              "title": "Dead Letter Id"
+            },
+            "description": "Failed message"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The message is back in its topic"
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/dead-letters/{dead_letter_id}/discard": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Discard a failed message",
+        "description": "Mark the message as not worth replaying. It stays stored, but leaves the pending list.",
+        "operationId": "discard_dead_letter_v1_admin_dead_letters__dead_letter_id__discard_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dead_letter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Failed message",
+              "examples": [
+                "91c4e6d2-7b08-4a5f-b3d1-6e2f8a0c5d74"
+              ],
+              "title": "Dead Letter Id"
+            },
+            "description": "Failed message"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The message is marked as discarded"
+          },
+          "401": {
+            "description": "The admin key is missing or wrong",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "invalid admin key",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or belongs to another user",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "order_not_found",
+                  "message": "order not found",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Check that the API runs",
+        "description": "Answer without checking other services. Restart the process if this fails.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Check that the API can work",
+        "description": "Check PostgreSQL, Redis and Kafka. Stop sending traffic while this returns `503`.",
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service does not answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Get Prometheus metrics",
+        "description": "Return the metrics of this API process. Workers expose their own.",
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Metrics in the Prometheus text format",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BookingRequest": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "Event",
+            "examples": [
+              "0d7f4c1e-8a53-4b36-9f0e-2f1c7d5b8a10"
+            ]
+          },
+          "seat_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Seat Id",
+            "description": "Seat",
+            "examples": [
+              "5b1e2c9a-3f47-4d18-8c6b-7a9d0e4f2b31"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "seat_id"
+        ],
+        "title": "BookingRequest"
+      },
+      "CreateEventRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Name for buyers",
+            "examples": [
+              "Summer Festival"
+            ]
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At",
+            "description": "When the event starts, with its time zone",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          },
+          "rows": {
+            "type": "integer",
+            "maximum": 26,
+            "minimum": 1,
+            "title": "Rows",
+            "description": "Rows, named from A to Z",
+            "examples": [
+              5
+            ]
+          },
+          "seats_per_row": {
+            "type": "integer",
+            "maximum": 99,
+            "minimum": 1,
+            "title": "Seats Per Row",
+            "description": "Seats in each row",
+            "examples": [
+              10
+            ]
+          },
+          "price_cents": {
+            "type": "integer",
+            "maximum": 100000000,
+            "minimum": 0,
+            "title": "Price Cents",
+            "description": "Price of every seat, in cents",
+            "examples": [
+              5000
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "starts_at",
+          "rows",
+          "seats_per_row",
+          "price_cents"
+        ],
+        "title": "CreateEventRequest"
+      },
+      "DeadLetterResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Failed message",
+            "examples": [
+              "91c4e6d2-7b08-4a5f-b3d1-6e2f8a0c5d74"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeadLetterStatus",
+            "description": "What was done with it",
+            "examples": [
+              "PENDING"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was stored",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id",
+            "description": "Id of the original message, if it could be read",
+            "examples": [
+              "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+            ]
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic",
+            "description": "Topic where it failed first",
+            "examples": [
+              "ticket.payment.requested"
+            ]
+          },
+          "partition": {
+            "type": "integer",
+            "title": "Partition",
+            "description": "Partition where it failed first",
+            "examples": [
+              2
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset",
+            "description": "Offset where it failed first",
+            "examples": [
+              41
+            ]
+          },
+          "retry_count": {
+            "type": "integer",
+            "title": "Retry Count",
+            "description": "Retries before giving up",
+            "examples": [
+              2
+            ]
+          },
+          "error_type": {
+            "type": "string",
+            "title": "Error Type",
+            "description": "Type of the last error",
+            "examples": [
+              "GatewayTimeoutError"
+            ]
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message",
+            "description": "Text of the last error",
+            "examples": [
+              "simulated timeout"
+            ]
+          },
+          "payload": {
+            "type": "string",
+            "title": "Payload",
+            "description": "Message as text. Unreadable bytes are replaced",
+            "examples": [
+              "{\"type\": \"...\"}"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "message_id",
+          "topic",
+          "partition",
+          "offset",
+          "retry_count",
+          "error_type",
+          "error_message",
+          "payload"
+        ],
+        "title": "DeadLetterResponse"
+      },
+      "DeadLetterStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "REPLAYED",
+          "DISCARDED"
+        ],
+        "title": "DeadLetterStatus"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field",
+            "description": "Part of the request with the problem",
+            "examples": [
+              "body.rows"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "What is wrong",
+            "examples": [
+              "Field required"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Stable code for programs",
+            "examples": [
+              "seat_unavailable"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Explanation for people",
+            "examples": [
+              "seat A-01 is taken"
+            ]
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "type": "array",
+            "title": "Details",
+            "description": "One entry per invalid field. Only for `invalid_request`",
+            "default": [],
+            "examples": [
+              []
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorResponse"
+      },
+      "EventResponse": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "Event",
+            "examples": [
+              "0d7f4c1e-8a53-4b36-9f0e-2f1c7d5b8a10"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Name shown to buyers",
+            "examples": [
+              "Summer Festival"
+            ]
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At",
+            "description": "When the event starts",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "name",
+          "starts_at"
+        ],
+        "title": "EventResponse"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "description": "Always `ok`",
+            "examples": [
+              "ok"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse"
+      },
+      "OrderResponse": {
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Order Id",
+            "description": "Order",
+            "examples": [
+              "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053"
+            ]
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id",
+            "description": "Event",
+            "examples": [
+              "0d7f4c1e-8a53-4b36-9f0e-2f1c7d5b8a10"
+            ]
+          },
+          "seat_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Seat Id",
+            "description": "Seat",
+            "examples": [
+              "5b1e2c9a-3f47-4d18-8c6b-7a9d0e4f2b31"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus",
+            "description": "`QUEUED`: waiting its turn. `PENDING_PAYMENT`: seat held until `expires_at`. `PAYMENT_PROCESSING`: charging. `PAYMENT_REVIEW`: the result of the charge is unknown, the seat stays held. Final: `CONFIRMED`, `REJECTED`, `PAYMENT_FAILED`, `EXPIRED`",
+            "examples": [
+              "PENDING_PAYMENT"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "Why the order was rejected, failed or is under review",
+            "examples": [
+              "SEAT_UNAVAILABLE"
+            ]
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "Deadline to request the payment",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Time of the last change",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Grows with every change of status",
+            "examples": [
+              1
+            ]
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position",
+            "description": "Approximate place in the queue, starting at 1. Only while `QUEUED`",
+            "examples": [
+              42
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "event_id",
+          "seat_id",
+          "status",
+          "reason",
+          "expires_at",
+          "updated_at",
+          "version"
+        ],
+        "title": "OrderResponse"
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "REJECTED",
+          "PENDING_PAYMENT",
+          "PAYMENT_PROCESSING",
+          "PAYMENT_REVIEW",
+          "CONFIRMED",
+          "PAYMENT_FAILED",
+          "EXPIRED"
+        ],
+        "title": "OrderStatus"
+      },
+      "OrderSummaryResponse": {
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/OrderResponse",
+            "description": "The order",
+            "examples": [
+              {
+                "order_id": "e3a1b7c4-92d5-5f60-a8e2-4c6b1d9f7053",
+                "status": "CONFIRMED"
+              }
+            ]
+          },
+          "event_name": {
+            "type": "string",
+            "title": "Event Name",
+            "description": "Name of the event",
+            "examples": [
+              "Summer Festival"
+            ]
+          },
+          "event_starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Event Starts At",
+            "description": "When the event starts",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          },
+          "seat_label": {
+            "type": "string",
+            "title": "Seat Label",
+            "description": "Row and number of the seat",
+            "examples": [
+              "A-01"
+            ]
+          },
+          "amount_cents": {
+            "type": "integer",
+            "title": "Amount Cents",
+            "description": "Price of the order in cents",
+            "examples": [
+              5000
+            ]
+          },
+          "idempotency_key": {
+            "type": "string",
+            "title": "Idempotency Key",
+            "description": "Key sent with the booking",
+            "examples": [
+              "b7d2f0c8-purchase-1"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When it was booked",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "order",
+          "event_name",
+          "event_starts_at",
+          "seat_label",
+          "amount_cents",
+          "idempotency_key",
+          "created_at"
+        ],
+        "title": "OrderSummaryResponse"
+      },
+      "PaymentRequest": {
+        "properties": {
+          "scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentScenario"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Result to simulate. Only in demo mode. `APPROVED` and `DECLINED` answer at once. `TIMEOUT` and `UNAVAILABLE` use up the retries, for about 40 seconds, and leave the order in `PAYMENT_REVIEW` until an operator replays the message",
+            "examples": [
+              "DECLINED"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PaymentRequest"
+      },
+      "PaymentScenario": {
+        "type": "string",
+        "enum": [
+          "APPROVED",
+          "DECLINED",
+          "TIMEOUT",
+          "UNAVAILABLE"
+        ],
+        "title": "PaymentScenario",
+        "description": "Result to simulate in a demo payment."
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "title": "Ready",
+            "description": "Whether every service answers",
+            "examples": [
+              true
+            ]
+          },
+          "services": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Services",
+            "description": "Result for each service",
+            "examples": [
+              {
+                "kafka": true,
+                "postgres": true,
+                "redis": true
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "ready",
+          "services"
+        ],
+        "title": "ReadinessResponse"
+      },
+      "SeatResponse": {
+        "properties": {
+          "seat_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Seat Id",
+            "description": "Seat",
+            "examples": [
+              "5b1e2c9a-3f47-4d18-8c6b-7a9d0e4f2b31"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Row and number",
+            "examples": [
+              "A-01"
+            ]
+          },
+          "price_cents": {
+            "type": "integer",
+            "title": "Price Cents",
+            "description": "Price in cents",
+            "examples": [
+              5000
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SeatStatus",
+            "description": "`AVAILABLE`, `HELD` while someone pays, or `SOLD`",
+            "examples": [
+              "AVAILABLE"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "Grows with every change. Ignore a seat older than the one you have",
+            "examples": [
+              0
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "seat_id",
+          "label",
+          "price_cents",
+          "status",
+          "version"
+        ],
+        "title": "SeatResponse"
+      },
+      "SeatStatus": {
+        "type": "string",
+        "enum": [
+          "AVAILABLE",
+          "HELD",
+          "SOLD"
+        ],
+        "title": "SeatStatus"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "description": "Value of the `API_ADMIN_KEY` setting",
+        "in": "header",
+        "name": "X-Admin-Key"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Events",
+      "description": "Events on sale and their seats."
+    },
+    {
+      "name": "Bookings",
+      "description": "Entry to the booking queue."
+    },
+    {
+      "name": "Orders",
+      "description": "Status and payment of a booking."
+    },
+    {
+      "name": "Admin",
+      "description": "Create events and handle failed messages. Needs a key."
+    },
+    {
+      "name": "System",
+      "description": "Health checks and metrics."
+    }
+  ]
+}
