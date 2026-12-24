@@ -4,7 +4,7 @@ import { AboutPage } from '@/pages/about';
 import { ComingSoonPage } from '@/pages/coming-soon';
 import { HomePage } from '@/pages/home';
 import { NotFoundPage } from '@/pages/not-found';
-import { routes } from '@/shared/config';
+import { env, routes } from '@/shared/config';
 import { texts } from '@/shared/i18n';
 
 import { AccessGate } from './access-gate';
@@ -69,6 +69,14 @@ export const routeTree: RouteObject[] = [
           </AccessGate>
         ),
       },
+      ...(env.isLabEnabled
+        ? [
+            {
+              path: routes.lab,
+              lazy: async () => ({ Component: (await import('@/pages/lab')).LabPage }),
+            },
+          ]
+        : []),
       { path: '*', element: <NotFoundPage /> },
     ],
   },

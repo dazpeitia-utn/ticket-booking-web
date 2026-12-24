@@ -7,9 +7,9 @@ ESLint and Steiger check it.
 
 ```mermaid
 flowchart TD
-    app["app: entry, router, guards"] --> pages["pages: home, events, event-seats, order, tickets, about, coming-soon, not-found"]
+    app["app: entry, router, guards"] --> pages["pages: home, events, event-seats, order, tickets, lab, about, coming-soon, not-found"]
     pages --> widgets["widgets: app-header"]
-    widgets --> features["features: book-seat, pay-order, switch-role, enter-admin-key"]
+    widgets --> features["features: book-seat, pay-order, run-experiment, switch-role, enter-admin-key"]
     features --> entities["entities: event, seat, order, session"]
     entities --> shared["shared: api, config, i18n, lib, ui"]
     shared -->|HTTP and server-sent events| backend[(Kafka Ticketing API)]
@@ -67,6 +67,19 @@ Changes are read aloud as one sentence for each refresh.
 The countdown uses the clock of the device, which can be wrong. At zero, the app asks for the order
 every 2 seconds and only the answer decides: while the order is still `PENDING_PAYMENT`, the user can
 pay. After any failed payment the app reads the order again, so paying twice shows its real status.
+
+## Concurrency Lab
+
+`run-experiment` has three parts: `planRequests` builds the bookings, `runExperiment` sends and
+follows them, and `judge` decides. Every run creates new user ids, so it never touches the orders of
+the demo buyers. It never retries, because each answer is a result, and it polls the orders: one
+stream for each would use every connection of the browser.
+
+`judge` looks for broken promises first, and they count even if some answers are missing. It only
+says that a promise was kept with all the evidence: every request had a clear answer, every accepted
+order was read and left the queue, and the seat map agrees. Otherwise the result is inconclusive.
+
+The lab keeps its orders in the state of the page and never writes them in the shared cache.
 
 ## Following an order
 

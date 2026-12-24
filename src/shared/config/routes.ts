@@ -7,5 +7,6 @@ export const routes = {
   organizer: '/organizer',
   operator: '/operator',
   deadLetters: '/operator/dead-letters',
+  lab: '/lab',
   about: '/about',
 } as const;

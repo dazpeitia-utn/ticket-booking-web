@@ -4,6 +4,7 @@ import type { Schemas } from '@/shared/api';
 
 export type Order = Schemas['OrderResponse'];
 export type OrderSummary = Schemas['OrderSummaryResponse'];
+export type PaymentScenario = Schemas['PaymentScenario'];
 export type OrderStatus = Schemas['OrderStatus'];
 
 const FINAL_STATUSES: ReadonlySet<OrderStatus> = new Set<OrderStatus>([

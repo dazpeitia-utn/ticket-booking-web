@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format is based on
 
 ### Added
 
+- Concurrency Lab, behind `VITE_ENABLE_LAB`: three experiments with real bookings and a verdict.
 - Event list with search by name and availability of the events on screen.
 - Seat map with keyboard use, a legend, and the changes made by other people.
 - Booking that keeps its idempotency key through retries and reloads, and waits when the backend asks.

@@ -8,6 +8,12 @@ export const seatKeys = {
   map: (eventId: string | undefined) => ['seats', eventId] as const,
 };
 
+export function getSeats(eventId: string, signal: AbortSignal): Promise<Seat[]> {
+  return unwrap(
+    api.GET('/v1/events/{event_id}/seats', { params: { path: { event_id: eventId } }, signal }),
+  );
+}
+
 type SeatMapOptions = {
   /** There is no live stream for seats. It stops while the tab is hidden. */
   refreshEveryMs?: number;
@@ -22,12 +28,7 @@ export function useSeatMap(
   return useQuery({
     queryKey: seatKeys.map(eventId),
     queryFn: async ({ queryKey, signal }) => {
-      const seats = await unwrap(
-        api.GET('/v1/events/{event_id}/seats', {
-          params: { path: { event_id: eventId ?? '' } },
-          signal,
-        }),
-      );
+      const seats = await getSeats(eventId ?? '', signal);
       return mergeSeats(queryClient.getQueryData<Seat[]>(queryKey), seats);
     },
     enabled: enabled && eventId !== undefined,

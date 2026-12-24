@@ -2,11 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { orderKeys, saveOrder } from '@/entities/order';
+import { bookSeat, orderKeys, saveOrder } from '@/entities/order';
 import { seatKeys, type Seat } from '@/entities/seat';
 import { routes } from '@/shared/config';
 
-import { bookSeat } from '../api/book-seat';
 import { endAttempt, findAttempt, isRecent, startAttempt, type Attempt } from './attempts';
 import { isDefinite, submitBooking, type BookingProgress } from './submit-booking';
 

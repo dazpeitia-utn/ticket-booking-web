@@ -1,12 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { getOrder, saveOrder } from '@/entities/order';
+import { getOrder, saveOrder, type PaymentScenario } from '@/entities/order';
 import { hasErrorCode } from '@/shared/api';
 import { describeError, formatCountdown, formatPrice, texts } from '@/shared/i18n';
 import { Button, Label } from '@/shared/ui';
 
-import type { PaymentScenario } from '../api/request-payment';
 import { useCountdown } from '../model/use-countdown';
 import { usePayOrder } from '../model/use-pay-order';
 

@@ -2,7 +2,7 @@ import { cn } from 'cn';
 import { Link, NavLink } from 'react-router';
 
 import { forgetAdminKey, useSession, type Role } from '@/entities/session';
-import { routes } from '@/shared/config';
+import { env, routes } from '@/shared/config';
 import { texts } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 
@@ -20,7 +20,11 @@ const links: Record<Role, { to: string; label: string }[]> = {
 
 export function AppHeader() {
   const { role, buyer, adminKey } = useSession();
-  const visibleLinks = [...(role ? links[role] : []), { to: routes.about, label: texts.nav.about }];
+  const visibleLinks = [
+    ...(role ? links[role] : []),
+    ...(env.isLabEnabled ? [{ to: routes.lab, label: texts.nav.lab }] : []),
+    { to: routes.about, label: texts.nav.about },
+  ];
 
   return (
     <header className="border-b bg-card">
