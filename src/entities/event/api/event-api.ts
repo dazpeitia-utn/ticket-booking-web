@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { api, unwrap, type Schemas } from '@/shared/api';
+import { api, unwrap, userApi, type Schemas } from '@/shared/api';
 
 export type TicketedEvent = Schemas['EventResponse'];
 export type NewEvent = Schemas['CreateEventRequest'];
@@ -35,8 +35,6 @@ export function useEvent(eventId: string | undefined) {
 }
 
 /** It has no idempotency key, so repeating it after a lost answer can create the event twice. */
-export function createEvent(adminKey: string, event: NewEvent): Promise<TicketedEvent> {
-  return unwrap(
-    api.POST('/v1/admin/events', { headers: { 'X-Admin-Key': adminKey }, body: event }),
-  );
+export function createEvent(event: NewEvent): Promise<TicketedEvent> {
+  return unwrap(userApi.POST('/v1/admin/events', { body: event }));
 }

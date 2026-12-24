@@ -1,1 +1,1 @@
-export { BookingPanel } from './ui/booking-panel';
+export { BookingPanel, LogInToBook } from './ui/booking-panel';

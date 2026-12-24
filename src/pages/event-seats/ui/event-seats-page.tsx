@@ -4,8 +4,8 @@ import { Link, useParams } from 'react-router';
 import { useEvent } from '@/entities/event';
 import { isActive, useMyOrders } from '@/entities/order';
 import { countSeats, SeatLegend, SeatMap, useSeatMap, type Seat } from '@/entities/seat';
-import { getBuyerId, useSession } from '@/entities/session';
-import { BookingPanel } from '@/features/book-seat';
+import { useSession } from '@/entities/session';
+import { BookingPanel, LogInToBook } from '@/features/book-seat';
 import { hasErrorCode } from '@/shared/api';
 import { routes } from '@/shared/config';
 import { describeError, formatDateTime, formatTime, texts } from '@/shared/i18n';
@@ -17,7 +17,7 @@ const REFRESH_MS = 2_500;
 
 export function EventSeatsPage() {
   const { eventId = '' } = useParams();
-  const userId = getBuyerId(useSession((session) => session.buyer));
+  const userId = useSession()?.user.id;
   const [selectedSeatId, setSelectedSeatId] = useState<string>();
   // Stable, because every seat receives it.
   const selectSeat = useCallback((seat: Seat) => setSelectedSeatId(seat.seat_id), []);
@@ -81,12 +81,16 @@ export function EventSeatsPage() {
           <SeatChanges seats={seats} ownSeatId={activeOrder?.seat_id} />
           <p className="hidden text-sm text-muted-foreground lg:block">{texts.seats.help}</p>
         </div>
-        <BookingPanel
-          userId={userId}
-          eventId={eventId}
-          seat={seats.find((seat) => seat.seat_id === selectedSeatId)}
-          activeOrderId={activeOrder?.order_id}
-        />
+        {userId ? (
+          <BookingPanel
+            userId={userId}
+            eventId={eventId}
+            seat={seats.find((seat) => seat.seat_id === selectedSeatId)}
+            activeOrderId={activeOrder?.order_id}
+          />
+        ) : (
+          <LogInToBook returnPath={routes.event(eventId)} />
+        )}
       </div>
     </div>
   );

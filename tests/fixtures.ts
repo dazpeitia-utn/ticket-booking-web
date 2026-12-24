@@ -19,6 +19,24 @@ export function makeOrder(
   };
 }
 
+/** An answer of the backend to a login. Guests have no email. */
+export function makeSession(
+  user: Partial<Schemas['AccountResponse']> = {},
+): Schemas['SessionResponse'] {
+  const account = {
+    user_id: 'user-ana',
+    email: 'ana@example.com',
+    role: 'BUYER',
+    ...user,
+  } as const;
+  return {
+    access_token: `token-of-${account.user_id}`,
+    token_type: 'bearer',
+    expires_at: '2026-12-23T22:00:00Z',
+    user: account,
+  };
+}
+
 export function makeError(code: string): Schemas['ErrorResponse'] {
   return { code, message: `backend text for ${code}`, details: [] };
 }

@@ -6,7 +6,7 @@ import { holdsSeat, judge, tally, type Attempted } from './judge';
 
 const [first, second] = makeSeats({ 'A-01': { status: 'HELD', version: 1 } });
 const seats = [second!, first!]; // The free seat goes first, so the order of the map matters.
-const request = { userId: 'u', eventId: 'e', seatId: first!.seat_id, idempotencyKey: 'k' };
+const request = { person: 0, eventId: 'e', seatId: first!.seat_id, idempotencyKey: 'k' };
 const accepted = (orderId: string): Attempted => ({ request, accepted: true, orderId });
 const refused = (code: string | null): Attempted => ({ request, accepted: false, code });
 const won = makeOrder({ order_id: 'won', status: 'PENDING_PAYMENT', version: 1 });

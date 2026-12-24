@@ -1,17 +1,11 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 
-import { forgetAdminKey } from '@/entities/session';
-import { hasErrorCode, isTemporary } from '@/shared/api';
+import { isTemporary } from '@/shared/api';
 
-/** The key stopped working, so the page asks for it again. */
-function handleError(error: unknown) {
-  if (hasErrorCode(error, 'unauthorized')) forgetAdminKey();
-}
+import { forgetUserData } from './forget-user-data';
 
 export function createQueryClient() {
-  return new QueryClient({
-    queryCache: new QueryCache({ onError: handleError }),
-    mutationCache: new MutationCache({ onError: handleError }),
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
         // `navigator.onLine` says nothing about a backend on this machine.
@@ -22,4 +16,6 @@ export function createQueryClient() {
       mutations: { networkMode: 'always' },
     },
   });
+  forgetUserData(queryClient);
+  return queryClient;
 }

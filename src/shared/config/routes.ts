@@ -1,5 +1,7 @@
 export const routes = {
   home: '/',
+  logIn: '/login',
+  signUp: '/signup',
   events: '/events',
   event: (eventId: string) => `/events/${eventId}`,
   order: (orderId: string) => `/orders/${orderId}`,

@@ -37,7 +37,9 @@ export function LabPage() {
     <div className="flex flex-col gap-6 py-6">
       <PageTitle>{texts.lab.title}</PageTitle>
       <h1>{texts.lab.title}</h1>
-      <p className="max-w-3xl text-muted-foreground">{texts.lab.intro}</p>
+      <p className="max-w-3xl text-muted-foreground">
+        {texts.lab.intro} {texts.lab.guestsNote}
+      </p>
       <fieldset disabled={isRunning} className="flex flex-col gap-3">
         <legend className="mb-3 text-xl font-semibold">{texts.lab.experiments}</legend>
         <div className="grid gap-3 md:grid-cols-3">

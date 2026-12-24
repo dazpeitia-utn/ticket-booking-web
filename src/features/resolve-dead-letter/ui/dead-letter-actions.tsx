@@ -6,7 +6,6 @@ import { describeError, texts } from '@/shared/i18n';
 import { ConfirmDialog } from '@/shared/ui';
 
 type DeadLetterActionsProps = {
-  adminKey: string;
   deadLetterId: string;
   /** Receives what happened, because this message leaves the list. */
   onResolved: (message: string) => void;
@@ -23,13 +22,12 @@ export function DeadLetterActions(props: DeadLetterActionsProps) {
 
 function Action({
   action,
-  adminKey,
   deadLetterId,
   onResolved,
 }: DeadLetterActionsProps & { action: 'replay' | 'discard' }) {
   const queryClient = useQueryClient();
   const { mutateAsync, isPending, error, reset } = useMutation({
-    mutationFn: () => resolveDeadLetter(adminKey, deadLetterId, action),
+    mutationFn: () => resolveDeadLetter(deadLetterId, action),
     // Also after an error: another operator may have been faster, or the answer was lost.
     onSettled: () => void queryClient.invalidateQueries({ queryKey: deadLetterKeys.all }),
   });

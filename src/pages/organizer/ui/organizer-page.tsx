@@ -1,14 +1,12 @@
 import { Link, useNavigate } from 'react-router';
 
 import { MAX_EVENTS, useEvents } from '@/entities/event';
-import { useAdminKey } from '@/entities/session';
 import { CreateEventForm } from '@/features/create-event';
 import { routes } from '@/shared/config';
 import { describeError, formatDateTime, texts } from '@/shared/i18n';
 import { PageTitle } from '@/shared/ui';
 
 export function OrganizerPage() {
-  const adminKey = useAdminKey();
   const navigate = useNavigate();
   const { data: events, error } = useEvents();
 
@@ -17,10 +15,7 @@ export function OrganizerPage() {
       <PageTitle>{texts.nav.organizer}</PageTitle>
       <h1>{texts.nav.organizer}</h1>
       <h2>{texts.createEvent.title}</h2>
-      <CreateEventForm
-        adminKey={adminKey}
-        onCreated={(event) => void navigate(routes.eventSales(event.event_id))}
-      />
+      <CreateEventForm onCreated={(event) => void navigate(routes.eventSales(event.event_id))} />
       <h2>{texts.sales.eventsTitle}</h2>
       {events ? (
         <ul className="divide-y rounded-lg border bg-card">

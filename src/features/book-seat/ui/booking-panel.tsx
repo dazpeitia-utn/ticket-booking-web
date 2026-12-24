@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import type { Seat } from '@/entities/seat';
 import { hasErrorCode } from '@/shared/api';
 import { routes } from '@/shared/config';
 import { describeError, formatPrice, texts } from '@/shared/i18n';
+import { useCountdown } from '@/shared/lib';
 import { Button } from '@/shared/ui';
 
 import type { BookingProgress } from '../model/submit-booking';
@@ -82,6 +82,21 @@ export function BookingPanel({ userId, eventId, seat, activeOrderId }: BookingPa
   );
 }
 
+/** Takes the place of the panel for a visitor. */
+export function LogInToBook({ returnPath }: { returnPath: string }) {
+  return (
+    <Panel>
+      <h2>{texts.booking.title}</h2>
+      <p>{texts.booking.logIn}</p>
+      <Button asChild size="lg">
+        <Link to={routes.logIn} state={{ from: returnPath }}>
+          {texts.nav.logIn}
+        </Link>
+      </Button>
+    </Panel>
+  );
+}
+
 function Panel({ children }: { children: React.ReactNode }) {
   return (
     <section className="sticky bottom-0 flex flex-col gap-3 rounded-lg border bg-card p-5 shadow-lg lg:top-4 lg:bottom-auto lg:shadow-none">
@@ -96,12 +111,7 @@ function Progress({ progress }: { progress: BookingProgress }) {
 }
 
 function RateLimitCountdown({ retryAt }: { retryAt: number }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(timer);
-  }, []);
-  return texts.booking.rateLimited(Math.max(0, Math.ceil((retryAt - now) / 1_000)));
+  return texts.booking.rateLimited(useCountdown(retryAt));
 }
 
 function describeBookingError(error: unknown): string {

@@ -4,6 +4,90 @@
  */
 
 export interface paths {
+    "/v1/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign up
+         * @description Create a buyer account and log in. The email is not verified yet.
+         */
+        post: operations["sign_up_v1_auth_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log in
+         * @description Return a token. Send it in the `Authorization: Bearer` header until `expires_at`.
+         *
+         *     To log out, forget the token. A wrong email and a wrong password give the same answer.
+         */
+        post: operations["log_in_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter as a guest
+         * @description Return the token of a new buyer without an account. Only in demo mode.
+         *
+         *     A guest cannot log in again, so their orders are lost when the token expires.
+         */
+        post: operations["enter_as_guest_v1_auth_guest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get my account
+         * @description Return the account of the token. Use it to check a stored token when the app opens.
+         */
+        get: operations["get_me_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events": {
         parameters: {
             query?: never;
@@ -145,7 +229,8 @@ export interface paths {
          *     Each `order` event carries the same JSON as **Get an order**, without the queue position. The
          *     stream ends when the status is final. If it ends earlier, connect again.
          *
-         *     The browser `EventSource` cannot send headers. Read this endpoint with `fetch`.
+         *     The browser `EventSource` cannot send the token. Read this endpoint with `fetch`.
+         *     The token is only checked at the start, so the stream continues if it expires.
          */
         get: operations["stream_order_v1_orders__order_id__stream_get"];
         put?: never;
@@ -193,6 +278,8 @@ export interface paths {
         /**
          * Create an event
          * @description Put an event on sale with `rows` x `seats_per_row` seats, all at the same price.
+         *
+         *     It needs the role `ORGANIZER` or `OPERATOR`. The rest of this section needs `OPERATOR`.
          */
         post: operations["create_event_v1_admin_events_post"];
         delete?: never;
@@ -396,6 +483,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountResponse */
+        AccountResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             * @description User
+             * @example 3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02
+             */
+            user_id: string;
+            /**
+             * Email
+             * @description Email of the account, or `null` for a guest
+             * @example ana@example.com
+             */
+            email: string | null;
+            /**
+             * @description `BUYER`: books and pays. `ORGANIZER`: also creates events. `OPERATOR`: also handles failed messages and payments in review
+             * @example BUYER
+             */
+            role: components["schemas"]["UserRole"];
+        };
         /** BookingRequest */
         BookingRequest: {
             /**
@@ -600,6 +708,22 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** LogInRequest */
+        LogInRequest: {
+            /**
+             * Email
+             * @description Email of the account. Upper and lower case are the same
+             * @example ana@example.com
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             * @description Password of the account
+             * @example four words are better
+             */
+            password: string;
         };
         /** OrderResponse */
         OrderResponse: {
@@ -831,6 +955,60 @@ export interface components {
          * @enum {string}
          */
         SeatStatus: "AVAILABLE" | "HELD" | "SOLD";
+        /** SessionResponse */
+        SessionResponse: {
+            /**
+             * Access Token
+             * @description Send it as `Authorization: Bearer <token>`. Do not depend on its content
+             * @example eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIuLi4ifQ.c2lnbmF0dXJl
+             */
+            access_token: string;
+            /**
+             * Token Type
+             * @description Always `bearer`
+             * @default bearer
+             * @example bearer
+             * @constant
+             */
+            token_type: "bearer";
+            /**
+             * Expires At
+             * Format: date-time
+             * @description When the token stops working. Log in again then
+             * @example 2026-06-01T21:00:00Z
+             */
+            expires_at: string;
+            /**
+             * @description Account of the token
+             * @example {
+             *       "email": "ana@example.com",
+             *       "role": "BUYER",
+             *       "user_id": "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+             *     }
+             */
+            user: components["schemas"]["AccountResponse"];
+        };
+        /** SignUpRequest */
+        SignUpRequest: {
+            /**
+             * Email
+             * @description Email of the account. Upper and lower case are the same
+             * @example ana@example.com
+             */
+            email: string;
+            /**
+             * Password
+             * Format: password
+             * @description A long phrase is better than a short password with symbols
+             * @example four words are better
+             */
+            password: string;
+        };
+        /**
+         * UserRole
+         * @enum {string}
+         */
+        UserRole: "BUYER" | "ORGANIZER" | "OPERATOR";
     };
     responses: never;
     parameters: never;
@@ -840,6 +1018,302 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    sign_up_v1_auth_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description It conflicts with the current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "seat_unavailable",
+                     *       "message": "seat A-01 is taken",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "invalid_request",
+                     *       "message": "the request is invalid",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests. Wait for `Retry-After` seconds */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "rate_limited",
+                     *       "message": "too many requests",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    log_in_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "invalid_request",
+                     *       "message": "the request is invalid",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests. Wait for `Retry-After` seconds */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "rate_limited",
+                     *       "message": "too many requests",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    enter_as_guest_v1_auth_guest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests. Wait for `Retry-After` seconds */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "rate_limited",
+                     *       "message": "too many requests",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_me_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A service is down. Try again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "service_unavailable",
+                     *       "message": "try again in a moment",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_events_v1_events_get: {
         parameters: {
             query?: {
@@ -1041,8 +1515,6 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description User making the request. The demo trusts it, it is not real authentication */
-                "X-User-Id": string;
                 /** @description Unique text for this purchase. Repeat it to retry safely: the same key always returns the same order */
                 "Idempotency-Key": string;
             };
@@ -1062,6 +1534,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description It does not exist, or belongs to another user */
@@ -1152,10 +1640,7 @@ export interface operations {
                 /** @description Most orders to return */
                 limit?: number;
             };
-            header: {
-                /** @description User making the request. The demo trusts it, it is not real authentication */
-                "X-User-Id": string;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1168,6 +1653,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderSummaryResponse"][];
+                };
+            };
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description The request is invalid */
@@ -1207,10 +1708,7 @@ export interface operations {
     get_order_v1_orders__order_id__get: {
         parameters: {
             query?: never;
-            header: {
-                /** @description User making the request. The demo trusts it, it is not real authentication */
-                "X-User-Id": string;
-            };
+            header?: never;
             path: {
                 /** @description Order */
                 order_id: string;
@@ -1226,6 +1724,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderResponse"];
+                };
+            };
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description It does not exist, or belongs to another user */
@@ -1281,10 +1795,7 @@ export interface operations {
     stream_order_v1_orders__order_id__stream_get: {
         parameters: {
             query?: never;
-            header: {
-                /** @description User making the request. The demo trusts it, it is not real authentication */
-                "X-User-Id": string;
-            };
+            header?: never;
             path: {
                 /** @description Order */
                 order_id: string;
@@ -1305,6 +1816,22 @@ export interface operations {
                      *     data: {"status": "PENDING_PAYMENT"}
                      */
                     "text/event-stream": string;
+                };
+            };
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description It does not exist, or belongs to another user */
@@ -1360,10 +1887,7 @@ export interface operations {
     pay_order_v1_orders__order_id__payment_post: {
         parameters: {
             query?: never;
-            header: {
-                /** @description User making the request. The demo trusts it, it is not real authentication */
-                "X-User-Id": string;
-            };
+            header?: never;
             path: {
                 /** @description Order */
                 order_id: string;
@@ -1385,7 +1909,23 @@ export interface operations {
                     "application/json": components["schemas"]["OrderResponse"];
                 };
             };
-            /** @description The demo mode is off */
+            /** @description The token or the credentials are not valid */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "unauthorized",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -1393,8 +1933,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "demo_mode_disabled",
-                     *       "message": "payment results can only be chosen in demo mode",
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -1489,7 +2029,7 @@ export interface operations {
                     "application/json": components["schemas"]["EventResponse"];
                 };
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1498,7 +2038,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -1562,7 +2118,7 @@ export interface operations {
                     "application/json": components["schemas"]["DeadLetterResponse"][];
                 };
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1571,7 +2127,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -1631,7 +2203,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1640,7 +2212,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -1732,7 +2320,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1741,7 +2329,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -1835,7 +2439,7 @@ export interface operations {
                     "application/json": components["schemas"]["PaymentReviewResponse"][];
                 };
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1844,7 +2448,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -1910,7 +2530,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrderResponse"];
                 };
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1919,7 +2539,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */
@@ -2013,7 +2649,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrderResponse"];
                 };
             };
-            /** @description The admin key is missing or wrong */
+            /** @description The token or the credentials are not valid */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2022,7 +2658,23 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "unauthorized",
-                     *       "message": "invalid admin key",
+                     *       "message": "log in to continue",
+                     *       "details": []
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The role of the user does not allow it, or it needs the demo mode */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "forbidden",
+                     *       "message": "your role cannot do this",
                      *       "details": []
                      *     }
                      */

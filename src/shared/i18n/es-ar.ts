@@ -3,7 +3,7 @@ export const texts = {
   app: {
     name: 'Kafka Ticketing',
     skipToContent: 'Ir al contenido',
-    demoNotice: 'Demo sin autenticación: cambiar de rol no es una medida de seguridad.',
+    demoNotice: 'Es una demo: los pagos son simulados y las entradas no valen.',
     loading: 'Cargando…',
     retry: 'Reintentar',
     backHome: 'Volver al inicio',
@@ -18,42 +18,63 @@ export const texts = {
     paymentReviews: 'Pagos en revisión',
     lab: 'Laboratorio',
     about: 'Cómo funciona',
-    changeRole: 'Cambiar rol',
+    logIn: 'Entrar',
+    logOut: 'Salir',
   },
-  roles: {
+  areas: {
     buyer: 'Compra',
     organizer: 'Organización',
     operator: 'Operación',
   },
-  buyers: { ana: 'Ana', bruno: 'Bruno', carla: 'Carla' },
+  roles: {
+    BUYER: 'Compra',
+    ORGANIZER: 'Organización',
+    OPERATOR: 'Operación',
+  },
   home: {
     title: 'Un asiento, una sola venta',
     intro:
-      'Muchas personas pueden pedir el mismo asiento a la vez, pero solo una se lo queda. Elegí desde dónde querés verlo.',
-    twoTabs:
-      'Abrí la app en dos pestañas y elegí una persona distinta en cada una para que compitan por un asiento.',
+      'Muchas personas pueden pedir el mismo asiento a la vez, pero solo una se lo queda. Mirá los eventos sin registrarte, y entrá cuando quieras comprar.',
+    events: 'Ver eventos',
     buyersTitle: 'Comprar una entrada',
-    buyersDescription: 'Cada persona tiene sus propios pedidos.',
+    twoTabs:
+      'Abrí la app en dos pestañas y entrá con un usuario distinto en cada una para que compitan por un asiento.',
     staffTitle: 'Trabajar detrás de escena',
-    staffDescription: 'Algunas pantallas piden la clave de administración.',
-    organizerDescription: 'Crear eventos y ver su ocupación.',
-    operatorDescription: 'Revisar servicios, mensajes fallidos y pagos sin resolver.',
-    enterAs: (name: string) => `Entrar como ${name}`,
+    staffDescription: 'Cada cuenta tiene un rol, que asigna quien administra el servidor.',
+    organizerDescription: 'crea eventos y ve su ocupación.',
+    operatorDescription: 'además, revisa servicios, mensajes fallidos y pagos sin resolver.',
+    enteredAs: (name: string) => `Entraste como ${name}`,
+  },
+  entry: {
+    logInTitle: 'Entrar a tu cuenta',
+    logIn: 'Entrar',
+    signUp: 'Crear cuenta',
+    noAccount: '¿No tenés cuenta?',
+    hasAccount: '¿Ya tenés cuenta?',
+    expired: 'Tu sesión terminó. Entrá de nuevo para seguir.',
+    email: 'Email',
+    password: 'Contraseña',
+    emailInvalid: 'Escribí un email válido, como ana@ejemplo.com.',
+    emailTaken: 'Ese email ya tiene una cuenta. Entrá con ella o usá otro.',
+    passwordRequired: 'Escribí la contraseña.',
+    passwordHelp: (min: number) =>
+      `Al menos ${min} caracteres. Una frase larga es mejor que símbolos raros. Todavía no se puede recuperar.`,
+    passwordLength: (min: number, max: number) =>
+      `La contraseña tiene que tener entre ${min} y ${max} caracteres.`,
+    invalidCredentials: 'El email o la contraseña no son correctos.',
+    sending: 'Un momento…',
+    tooMany: 'Hubo demasiados intentos.',
+    tryAgainIn: (time: string) => `Probá de nuevo en ${time}.`,
+    guestTitle: 'Probar sin cuenta',
+    guest: 'Entrar como invitado',
+    guestName: 'Invitado',
+    guestHelp: 'Dura una hora. Después perdés el acceso a tus pedidos.',
+    guestsClosed: 'Este servidor no acepta invitados. Entrá con una cuenta.',
   },
   access: {
-    wrongRoleTitle: 'Esta pantalla es de otro rol',
-    wrongRole: (role: string) => `Para verla, cambiá al rol ${role}.`,
-    switchTo: (name: string) => `Seguir como ${name}`,
-    keyTitle: 'Clave de administración',
-    keyDescription:
-      'Se guarda solo en esta pestaña y se borra al cerrarla. Organización y Operación usan la misma.',
-    keyLabel: 'Clave',
-    keySubmit: 'Continuar',
-    keyChecking: 'Comprobando…',
-    keyRequired: 'Escribí la clave.',
-    keyInvalidCharacters: 'La clave solo puede tener letras, números y símbolos comunes.',
-    keyRejected: 'La clave no es correcta.',
-    forgetKey: 'Olvidar clave',
+    wrongRoleTitle: 'Tu cuenta no puede ver esta pantalla',
+    wrongRole: (area: string) => `Necesitás una cuenta con el rol ${area}.`,
+    useAnother: 'Entrar con otra cuenta',
   },
   notFound: {
     title: 'No encontramos esta página',
@@ -65,6 +86,11 @@ export const texts = {
     reload: 'Recargar',
     noConnection: 'No pudimos conectarnos con el servidor. Revisá que esté funcionando.',
     unavailable: 'El servicio no está disponible en este momento. Probá de nuevo en unos segundos.',
+    codes: {
+      unauthorized: 'Tu sesión terminó. Entrá de nuevo.',
+      forbidden: 'Tu cuenta no tiene permiso para hacer esto.',
+      rate_limited: 'Hiciste muchos pedidos seguidos. Esperá un momento y probá de nuevo.',
+    } as Partial<Record<string, string>>,
     unexpected: (code: string) => `El servidor respondió con un error (${code}).`,
   },
   events: {
@@ -109,6 +135,7 @@ export const texts = {
   booking: {
     title: 'Tu compra',
     choose: 'Elegí un asiento disponible en el mapa.',
+    logIn: 'Para reservar un asiento, entrá con tu cuenta o como invitado.',
     seat: (label: string) => `Asiento ${label}`,
     submit: (label: string) => `Reservar ${label}`,
     note: 'Vas a tener 2 minutos para pagarlo desde que quede reservado.',
@@ -158,6 +185,8 @@ export const texts = {
     idempotencyKey: 'Clave de idempotencia',
     createdAt: 'Pedido el',
     limited: 'Mostramos los 100 pedidos más recientes.',
+    guestNote: (time: string) =>
+      `Entraste como invitado: a las ${time} perdés el acceso a estos pedidos.`,
   },
   confirm: {
     cancel: 'Volver',
@@ -318,6 +347,10 @@ export const texts = {
         count: '',
       },
     },
+    guestsNote:
+      'Cada persona es una sesión de invitado nueva. El servidor limita cuántas se pueden crear por minuto, así que con muchas puede haber una espera.',
+    guestsClosed: 'Este servidor no acepta invitados, y el laboratorio los necesita.',
+    failed: 'No pudimos hacer la prueba',
     countHelp: (min: number, max: number) => `Entre ${min} y ${max}.`,
     countInvalid: (min: number, max: number) => `Escribí un número entero entre ${min} y ${max}.`,
     event: 'Evento',
@@ -329,6 +362,8 @@ export const texts = {
     run: 'Empezar',
     running: 'En curso…',
     phases: {
+      entering: (ready: number, total: number) => `Personas listas: ${ready} de ${total}`,
+      guestLimit: (time: string) => `El servidor pidió esperar. Seguimos en ${time}.`,
       sending: (answered: number, total: number) => `Respondidos: ${answered} de ${total}`,
       waiting: 'Esperando a que los pedidos salgan de la fila…',
       paying: 'Pagando el pedido que ganó…',
@@ -371,7 +406,7 @@ export const texts = {
     updatedAt: 'Último cambio',
     reason: 'Motivo',
     notFoundTitle: 'No encontramos este pedido',
-    notFound: (name: string) => `No existe, o no es de ${name}. Cada persona ve solo sus pedidos.`,
+    notFound: 'No existe, o es de otra persona. Cada persona ve solo sus pedidos.',
     queuePosition: (position: number) => `Tu lugar en la fila: ${position}`,
     queueUnknown: 'Calculando tu lugar en la fila…',
     chooseAnother: 'Elegir otro asiento',
@@ -430,16 +465,16 @@ export const texts = {
     title: 'Cómo funciona esta demo',
     sections: [
       {
-        title: 'Los roles no son seguridad',
+        title: 'Cuentas y roles',
         body: [
-          'El backend todavía no tiene usuarios ni contraseñas: confía en el identificador que le manda la app. Elegir un rol solo ordena las pantallas.',
-          'La única protección real es la clave de administración, que el servidor comprueba en cada pedido.',
+          'Crear una cuenta siempre da el rol Compra. Los roles Organización y Operación los asigna quien administra el servidor, que los comprueba en cada pedido. La app solo elige qué pantallas mostrar.',
+          'La sesión dura una hora y no se renueva. Todavía no se puede verificar el email ni recuperar la contraseña, así que no uses una contraseña de otro sitio.',
         ],
       },
       {
         title: 'Qué se guarda en este navegador',
         body: [
-          'El rol y la clave quedan en esta pestaña y se borran al cerrarla. Los identificadores de Ana, Bruno y Carla quedan en el navegador, para que vuelvas a encontrar sus pedidos.',
+          'La sesión queda en esta pestaña y se borra al salir o cerrarla. La contraseña no se guarda. Las compras que se quedaron sin respuesta sí quedan en el navegador, para poder repetirlas sin comprar dos veces.',
         ],
       },
       {

@@ -1,19 +1,23 @@
 import { expect, test } from 'vitest';
 
-import { checkAccess } from './access';
+import { makeSession } from '@tests/fixtures';
 
-test('stops another role, even with the key', () => {
-  expect(checkAccess({ role: null, adminKey: null }, { role: 'buyer' })).toBe('wrong-role');
-  expect(
-    checkAccess({ role: 'organizer', adminKey: 'k' }, { role: 'operator', needsAdminKey: true }),
-  ).toBe('wrong-role');
+import { canEnter, checkAccess, type Area } from './access';
+import { startSession, useSessionStore, type Role } from './session-store';
+
+test.each<[Role, Area[]]>([
+  ['BUYER', ['buyer']],
+  ['ORGANIZER', ['buyer', 'organizer']],
+  ['OPERATOR', ['buyer', 'organizer', 'operator']],
+])('%s can enter %s', (role, allowed) => {
+  const areas: Area[] = ['buyer', 'organizer', 'operator'];
+  expect(areas.filter((area) => canEnter(role, area))).toEqual(allowed);
 });
 
-test('asks for the key only where it is needed', () => {
-  const session = { role: 'operator', adminKey: null } as const;
-  expect(checkAccess(session, { role: 'operator' })).toBe('allowed');
-  expect(checkAccess(session, { role: 'operator', needsAdminKey: true })).toBe('needs-key');
-  expect(
-    checkAccess({ ...session, adminKey: 'k' }, { role: 'operator', needsAdminKey: true }),
-  ).toBe('allowed');
+test('tells a missing session from a role that is not enough', () => {
+  expect(checkAccess(null, 'buyer')).toBe('needs-session');
+  startSession(makeSession());
+  const { session } = useSessionStore.getState();
+  expect(checkAccess(session, 'buyer')).toBe('allowed');
+  expect(checkAccess(session, 'operator')).toBe('wrong-role');
 });

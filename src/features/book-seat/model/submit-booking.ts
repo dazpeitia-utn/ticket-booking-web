@@ -60,7 +60,14 @@ export async function submitBooking({
   }
 }
 
-/** Whether the backend surely has no order for this key, so the next purchase needs a new one. */
+/**
+ * Whether the purchase ended without an order, so the next one needs a new key. A session that ended
+ * is not an answer: the same user can log in and continue.
+ */
 export function isDefinite(error: unknown): boolean {
-  return error instanceof ApiError && !isTemporary(error) && error.code !== 'rate_limited';
+  return (
+    error instanceof ApiError &&
+    !isTemporary(error) &&
+    !hasErrorCode(error, 'rate_limited', 'unauthorized')
+  );
 }

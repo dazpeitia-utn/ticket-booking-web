@@ -2,15 +2,23 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getBuyerId, useSession } from '@/entities/session';
-import { EVENT, EVENT_ID, makeOrder, makeSeats, makeSummary, ORDER_ID } from '@tests/fixtures';
+import { startSession } from '@/entities/session';
+import {
+  EVENT,
+  EVENT_ID,
+  makeOrder,
+  makeSeats,
+  makeSession,
+  makeSummary,
+  ORDER_ID,
+} from '@tests/fixtures';
 import { renderApp } from '@tests/render-app';
 import { answerWithError, API, server, serveOrder } from '@tests/server';
 
 const eventPage = `/events/${EVENT_ID}`;
 const seat = (name: RegExp) => screen.findByRole('button', { name });
 
-beforeEach(() => useSession.setState({ role: 'buyer', buyer: 'ana' }));
+beforeEach(() => startSession(makeSession()));
 
 /** Answers each booking with the next response, and records the keys. */
 function serveBookings(...answers: (() => Response)[]) {
@@ -203,7 +211,7 @@ describe('booking', () => {
       JSON.stringify([
         {
           idempotencyKey: 'saved-key',
-          userId: getBuyerId('ana'),
+          userId: makeSession().user.user_id,
           eventId: EVENT_ID,
           seatId: makeOrder().seat_id,
           seatLabel: 'A-01',
@@ -337,6 +345,13 @@ describe('my tickets', () => {
     await user.click(screen.getByText('Datos técnicos'));
     expect(screen.getByText(ORDER_ID)).toBeInTheDocument();
     expect(screen.getByText('key-1')).toBeInTheDocument();
+  });
+
+  test('tells a guest when the access ends', async () => {
+    startSession(makeSession({ email: null }));
+    server.use(http.get(`${API}/v1/orders`, () => HttpResponse.json([makeSummary()])));
+    renderApp('/tickets');
+    expect(await screen.findByText(/perdés el acceso a estos pedidos/)).toBeVisible();
   });
 
   test('has an empty state', async () => {

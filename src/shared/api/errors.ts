@@ -3,6 +3,9 @@ import { z } from 'zod';
 /** Codes documented by the backend. Its schema types them as text, so new ones can appear. */
 export type KnownErrorCode =
   | 'unauthorized'
+  | 'invalid_credentials'
+  | 'forbidden'
+  | 'email_taken'
   | 'demo_mode_disabled'
   | 'event_not_found'
   | 'seat_not_found'

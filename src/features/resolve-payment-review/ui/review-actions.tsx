@@ -8,7 +8,6 @@ import { ConfirmDialog, Input, Label } from '@/shared/ui';
 import { useResolveReview } from '../model/use-resolve-review';
 
 type ReviewActionsProps = {
-  adminKey: string;
   orderId: string;
   /** Receives what happened, because this order leaves the list. */
   onResolved: (message: string) => void;
@@ -23,13 +22,13 @@ export function ReviewActions(props: ReviewActionsProps) {
   );
 }
 
-function ConfirmReview({ adminKey, orderId, onResolved }: ReviewActionsProps) {
+function ConfirmReview({ orderId, onResolved }: ReviewActionsProps) {
   const inputId = useId();
   const [gatewayRef, setGatewayRef] = useState('');
   const [isMissing, setIsMissing] = useState(false);
   const labels = texts.reviews.confirm;
   const { run, isPending, error, reset } = useResolveReview(
-    (reference: string) => confirmReview(adminKey, orderId, reference),
+    (reference: string) => confirmReview(orderId, reference),
     labels.done,
     onResolved,
   );
@@ -75,10 +74,10 @@ function ConfirmReview({ adminKey, orderId, onResolved }: ReviewActionsProps) {
   );
 }
 
-function CancelReview({ adminKey, orderId, onResolved }: ReviewActionsProps) {
+function CancelReview({ orderId, onResolved }: ReviewActionsProps) {
   const labels = texts.reviews.cancel;
   const { run, isPending, error, reset } = useResolveReview(
-    () => cancelReview(adminKey, orderId),
+    () => cancelReview(orderId),
     labels.done,
     onResolved,
   );

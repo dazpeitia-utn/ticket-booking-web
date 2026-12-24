@@ -1,14 +1,21 @@
 import type { Role, Session } from './session-store';
 
-export type AccessRule = { role: Role; needsAdminKey?: boolean };
-export type Access = 'allowed' | 'wrong-role' | 'needs-key';
+/** A part of the app. The backend checks the same rules in every request. */
+export type Area = 'buyer' | 'organizer' | 'operator';
+export type Access = 'allowed' | 'needs-session' | 'wrong-role';
 
-/** Guides the demo only. The backend trusts the user id, so this is not a security control. */
-export function checkAccess(
-  session: Pick<Session, 'role' | 'adminKey'>,
-  { role, needsAdminKey = false }: AccessRule,
-): Access {
-  if (session.role !== role) return 'wrong-role';
-  if (needsAdminKey && !session.adminKey) return 'needs-key';
-  return 'allowed';
+const ROLES: Record<Area, readonly Role[]> = {
+  buyer: ['BUYER', 'ORGANIZER', 'OPERATOR'],
+  organizer: ['ORGANIZER', 'OPERATOR'],
+  operator: ['OPERATOR'],
+};
+
+export function canEnter(role: Role, area: Area): boolean {
+  return ROLES[area].includes(role);
+}
+
+/** Decides which screen to show. It protects nothing: the backend does. */
+export function checkAccess(session: Session | null, area: Area): Access {
+  if (!session) return 'needs-session';
+  return canEnter(session.user.role, area) ? 'allowed' : 'wrong-role';
 }

@@ -1,8 +1,8 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { getBuyerId, useSession } from '@/entities/session';
-import { makeOrder, ORDER_ID } from '@tests/fixtures';
+import { startSession } from '@/entities/session';
+import { makeOrder, makeSession, ORDER_ID } from '@tests/fixtures';
 import { renderApp } from '@tests/render-app';
 import { serveOrder } from '@tests/server';
 
@@ -13,7 +13,7 @@ const held = makeOrder({
   expires_at: '2026-12-23T21:02:00Z',
 });
 
-beforeEach(() => useSession.setState({ role: 'buyer', buyer: 'ana' }));
+beforeEach(() => startSession(makeSession()));
 
 /** The status is also in the history, so this looks at the region that is read aloud. */
 async function expectStatus(label: string) {
@@ -32,7 +32,7 @@ test('follows an order from the queue to the ticket', async () => {
   // The first message of the stream has no position. It must not erase the known one.
   expect(await screen.findByText('En vivo')).toBeVisible();
   expect(screen.getByText('Tu lugar en la fila: 4')).toBeVisible();
-  expect([...backend.userIds]).toEqual([getBuyerId('ana')]);
+  expect([...backend.tokens]).toEqual(['Bearer token-of-user-ana']);
 
   act(() => backend.push(held));
   await expectStatus('Falta pagar');
@@ -109,7 +109,7 @@ test('leaving the page closes the stream', async () => {
 test('an order of someone else is not found', async () => {
   serveOrder(held).pollStatus = 404;
   renderApp(address);
-  expect(await screen.findByText(/No existe, o no es de Ana/)).toBeVisible();
+  expect(await screen.findByText(/No existe, o es de otra persona/)).toBeVisible();
 });
 
 test('shows an error that can be retried', async () => {

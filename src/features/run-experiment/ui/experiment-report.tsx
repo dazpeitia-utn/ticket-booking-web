@@ -2,7 +2,9 @@ import { cn } from 'cn';
 import { CircleCheck, CircleHelp, CircleX, type LucideIcon } from 'lucide-react';
 
 import type { Order } from '@/entities/order';
-import { texts } from '@/shared/i18n';
+import { hasErrorCode } from '@/shared/api';
+import { describeError, formatCountdown, texts } from '@/shared/i18n';
+import { useCountdown } from '@/shared/lib';
 
 import { tally, type Attempted, type Verdict } from '../model/judge';
 import type { RunState } from '../model/run';
@@ -20,7 +22,20 @@ const seatStatuses = {
 };
 
 export function ExperimentReport({ state }: { state: RunState }) {
-  const { phase, total, attempts, orders, seats, verdict } = state;
+  const { phase, total, attempts, orders, seats, verdict, failure } = state;
+  if (failure !== null) {
+    return (
+      <section role="alert" className="rounded-lg border bg-card p-6">
+        <p className="text-xl font-semibold">{texts.lab.failed}</p>
+        <p>
+          {hasErrorCode(failure, 'demo_mode_disabled')
+            ? texts.lab.guestsClosed
+            : describeError(failure)}
+        </p>
+      </section>
+    );
+  }
+  if (phase === 'entering') return <Entering state={state} />;
   return (
     <section className="flex flex-col gap-6 rounded-lg border bg-card p-6">
       <div role="status">
@@ -52,6 +67,18 @@ export function ExperimentReport({ state }: { state: RunState }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function Entering({ state: { people, guests } }: { state: RunState }) {
+  const secondsLeft = useCountdown(guests.retryAt ?? 0);
+  return (
+    <section className="rounded-lg border bg-card p-6">
+      <p role="status" className="font-semibold">
+        {texts.lab.phases.entering(guests.ready, people)}
+      </p>
+      {secondsLeft > 0 && <p>{texts.lab.phases.guestLimit(formatCountdown(secondsLeft))}</p>}
     </section>
   );
 }

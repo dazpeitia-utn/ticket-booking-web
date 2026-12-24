@@ -15,13 +15,16 @@ export function seatsNeeded(experiment: Experiment): number {
   return experiment === 'two-seats' ? 2 : 1;
 }
 
+/** A booking, and the number of the person who sends it. */
+export type PlannedRequest = BookingRequest & { person: number };
+
 type Plan = { experiment: Experiment; count: number; eventId: string; seatIds: string[] };
 
-/** Every run uses new users, so it never touches the orders of the demo buyers. */
-export function planRequests({ experiment, count, eventId, seatIds }: Plan): BookingRequest[] {
+/** Every run uses new people, so it never touches the orders of the user. */
+export function planRequests({ experiment, count, eventId, seatIds }: Plan): PlannedRequest[] {
   if (seatIds.length < seatsNeeded(experiment)) return [];
-  const request = (seatId: string): BookingRequest => ({
-    userId: crypto.randomUUID(),
+  const request = (seatId: string, person = 0): PlannedRequest => ({
+    person,
     idempotencyKey: crypto.randomUUID(),
     eventId,
     seatId,
@@ -30,12 +33,14 @@ export function planRequests({ experiment, count, eventId, seatIds }: Plan): Boo
 
   switch (experiment) {
     case 'one-seat':
-      return Array.from({ length: count }, () => request(first));
+      return Array.from({ length: count }, (_, person) => request(first, person));
     case 'one-key':
-      return Array<BookingRequest>(count).fill(request(first));
-    case 'two-seats': {
-      const { userId } = request(first);
-      return seatIds.slice(0, 2).map((seatId) => ({ ...request(seatId), userId }));
-    }
+      return Array<PlannedRequest>(count).fill(request(first));
+    case 'two-seats':
+      return seatIds.slice(0, 2).map((seatId) => request(seatId));
   }
+}
+
+export function countPeople(requests: PlannedRequest[]): number {
+  return new Set(requests.map(({ person }) => person)).size;
 }
