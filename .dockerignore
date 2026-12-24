@@ -1,0 +1,15 @@
+**/node_modules
+**/.DS_Store
+.git
+.github
+.claude
+.env
+.env.*
+.stryker-tmp
+.wrangler
+dist
+docs
+e2e
+playwright-report
+reports
+test-results
