@@ -8,10 +8,10 @@ export function usePayOrder(userId: string, orderId: string) {
   return useMutation({
     mutationFn: async (scenario: PaymentScenario | null) => {
       try {
-        saveOrder(queryClient, userId, await payOrder(userId, orderId, scenario));
+        saveOrder(queryClient, userId, await payOrder(orderId, scenario));
       } catch (error) {
         // Another tab may have paid, the time may be over, or the answer was lost. The order knows.
-        await getOrder(userId, orderId, AbortSignal.timeout(10_000)).then(
+        await getOrder(orderId, AbortSignal.timeout(10_000)).then(
           (order) => saveOrder(queryClient, userId, order),
           () => undefined,
         );

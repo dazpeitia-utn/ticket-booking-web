@@ -1,15 +1,16 @@
 import { Link } from 'react-router';
 
 import { useMyOrders } from '@/entities/order';
-import { getBuyerId, useSession } from '@/entities/session';
+import { useSession, useUserId } from '@/entities/session';
 import { routes } from '@/shared/config';
-import { describeError, texts } from '@/shared/i18n';
+import { describeError, formatTime, texts } from '@/shared/i18n';
 import { Button, PageMessage, PageTitle } from '@/shared/ui';
 
 import { TicketCard } from './ticket-card';
 
 export function TicketsPage() {
-  const userId = getBuyerId(useSession((session) => session.buyer));
+  const userId = useUserId();
+  const session = useSession();
   const { data: orders, error, refetch } = useMyOrders(userId);
 
   if (!orders) {
@@ -39,6 +40,9 @@ export function TicketsPage() {
     <div className="flex max-w-3xl flex-col gap-5 py-6">
       <PageTitle>{texts.tickets.title}</PageTitle>
       <h1>{texts.tickets.title}</h1>
+      {session?.user.email === null && (
+        <p>{texts.tickets.guestNote(formatTime(session.expiresAt))}</p>
+      )}
       {error && (
         <p role="alert" className="font-semibold text-caution">
           {describeError(error)}

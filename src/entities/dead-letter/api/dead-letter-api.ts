@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { api, unwrap } from '@/shared/api';
+import { unwrap, userApi } from '@/shared/api';
 
 import type { DeadLetterStatus } from '../model/dead-letter';
 
@@ -13,15 +13,13 @@ export const deadLetterKeys = {
 };
 
 /** The failed messages with this status, oldest first. */
-export function useDeadLetters(adminKey: string, status: DeadLetterStatus) {
+export function useDeadLetters(status: DeadLetterStatus) {
   return useQuery({
-    // Without the key: it must not end up in the cache.
     queryKey: deadLetterKeys.list(status),
     queryFn: ({ signal }) =>
       unwrap(
-        api.GET('/v1/admin/dead-letters', {
+        userApi.GET('/v1/admin/dead-letters', {
           params: { query: { status, limit: MAX_DEAD_LETTERS } },
-          headers: { 'X-Admin-Key': adminKey },
           signal,
         }),
       ),
@@ -29,15 +27,10 @@ export function useDeadLetters(adminKey: string, status: DeadLetterStatus) {
   });
 }
 
-export async function resolveDeadLetter(
-  adminKey: string,
-  id: string,
-  action: 'replay' | 'discard',
-): Promise<void> {
+export async function resolveDeadLetter(id: string, action: 'replay' | 'discard'): Promise<void> {
   await unwrap(
-    api.POST(`/v1/admin/dead-letters/{dead_letter_id}/${action}`, {
+    userApi.POST(`/v1/admin/dead-letters/{dead_letter_id}/${action}`, {
       params: { path: { dead_letter_id: id } },
-      headers: { 'X-Admin-Key': adminKey },
     }),
   );
 }

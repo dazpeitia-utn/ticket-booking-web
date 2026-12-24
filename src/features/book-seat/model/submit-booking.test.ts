@@ -126,5 +126,6 @@ test('only a clear answer ends the attempt', () => {
   expect(isDefinite(unavailable)).toBe(false);
   expect(isDefinite(new ConnectionError())).toBe(false);
   expect(isDefinite(failure(429, 'rate_limited'))).toBe(false);
+  expect(isDefinite(failure(401, 'unauthorized'))).toBe(false);
   expect(isDefinite(new Error('bug'))).toBe(false);
 });

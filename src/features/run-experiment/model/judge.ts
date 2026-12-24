@@ -1,10 +1,10 @@
-import { isActive, type BookingRequest, type Order } from '@/entities/order';
+import { isActive, type Order } from '@/entities/order';
 import type { Seat } from '@/entities/seat';
 
-import type { Experiment } from './plan';
+import type { Experiment, PlannedRequest } from './plan';
 
 /** What happened to one request. `code` is the error, or null when no answer arrived. */
-export type Attempted = { request: BookingRequest } & (
+export type Attempted = { request: PlannedRequest } & (
   { accepted: true; orderId: string } | { accepted: false; code: string | null }
 );
 

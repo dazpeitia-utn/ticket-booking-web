@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, unwrap, type Schemas } from '@/shared/api';
+import { unwrap, userApi, type Schemas } from '@/shared/api';
 
 import { mergeSummaries } from '../model/merge-order';
 
@@ -12,7 +12,7 @@ export const MAX_REVIEWS = 500;
 export const paymentReviewKeys = { all: ['payment-reviews'] as const };
 
 /** The orders whose charge has an unknown result. Those that wait the longest go first. */
-export function usePaymentReviews(adminKey: string) {
+export function usePaymentReviews() {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: paymentReviewKeys.all,
@@ -20,9 +20,8 @@ export function usePaymentReviews(adminKey: string) {
       mergeSummaries(
         queryClient.getQueryData<PaymentReview[]>(queryKey),
         await unwrap(
-          api.GET('/v1/admin/payment-reviews', {
+          userApi.GET('/v1/admin/payment-reviews', {
             params: { query: { limit: MAX_REVIEWS } },
-            headers: { 'X-Admin-Key': adminKey },
             signal,
           }),
         ),
@@ -32,22 +31,20 @@ export function usePaymentReviews(adminKey: string) {
 }
 
 /** Sells the seat, because the gateway has the charge. */
-export async function confirmReview(adminKey: string, orderId: string, gatewayRef: string) {
+export async function confirmReview(orderId: string, gatewayRef: string) {
   await unwrap(
-    api.POST('/v1/admin/payment-reviews/{order_id}/confirm', {
+    userApi.POST('/v1/admin/payment-reviews/{order_id}/confirm', {
       params: { path: { order_id: orderId } },
-      headers: { 'X-Admin-Key': adminKey },
       body: { gateway_ref: gatewayRef },
     }),
   );
 }
 
 /** Releases the seat, because there is no charge. */
-export async function cancelReview(adminKey: string, orderId: string) {
+export async function cancelReview(orderId: string) {
   await unwrap(
-    api.POST('/v1/admin/payment-reviews/{order_id}/cancel', {
+    userApi.POST('/v1/admin/payment-reviews/{order_id}/cancel', {
       params: { path: { order_id: orderId } },
-      headers: { 'X-Admin-Key': adminKey },
     }),
   );
 }

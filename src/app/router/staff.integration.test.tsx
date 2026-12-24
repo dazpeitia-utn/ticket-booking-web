@@ -2,31 +2,39 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
 
-import { useSession } from '@/entities/session';
-import { EVENT, EVENT_ID, makeDeadLetter, makeReview, makeSeats, ORDER_ID } from '@tests/fixtures';
+import { startSession, useSessionStore } from '@/entities/session';
+import {
+  EVENT,
+  EVENT_ID,
+  makeDeadLetter,
+  makeReview,
+  makeSeats,
+  makeSession,
+  ORDER_ID,
+} from '@tests/fixtures';
 import { renderApp } from '@tests/render-app';
-import { ADMIN_KEY, answerWithError, API, server } from '@tests/server';
+import { answerWithError, API, server } from '@tests/server';
 
-const enter = (role: 'organizer' | 'operator') =>
-  useSession.setState({ role, adminKey: ADMIN_KEY });
+const enter = (role: 'ORGANIZER' | 'OPERATOR') =>
+  startSession(makeSession({ user_id: 'staff', role }));
 const refresh = () => act(() => vi.advanceTimersByTimeAsync(5_100));
 
 describe('organizer', () => {
   async function fillForm(answer: () => Response) {
     let sent: unknown;
-    let key: string | null = null;
+    let token: string | null = null;
     server.use(
       http.post(`${API}/v1/admin/events`, async ({ request }) => {
         sent = await request.json();
-        key = request.headers.get('X-Admin-Key');
+        token = request.headers.get('Authorization');
         return answer();
       }),
     );
-    enter('organizer');
+    enter('ORGANIZER');
     const app = renderApp('/organizer');
     await app.user.type(await screen.findByLabelText('Nombre'), 'Ópera');
     await app.user.type(screen.getByLabelText('Fecha y hora'), '2099-03-01T21:00');
-    return { ...app, request: () => ({ sent, key }) };
+    return { ...app, request: () => ({ sent, token }) };
   }
 
   test('creates an event and opens its sales', async () => {
@@ -42,7 +50,7 @@ describe('organizer', () => {
     expect(await screen.findByRole('heading', { name: EVENT.name })).toBeVisible();
     expect(router.state.location.pathname).toBe(`/organizer/events/${EVENT_ID}`);
     expect(request()).toEqual({
-      key: ADMIN_KEY,
+      token: 'Bearer token-of-staff',
       sent: {
         name: 'Ópera',
         starts_at: new Date(2099, 2, 1, 21).toISOString(),
@@ -59,11 +67,12 @@ describe('organizer', () => {
     expect(await screen.findByText(/Puede que el evento se haya creado/)).toBeVisible();
   });
 
-  test('a key that stops working is asked for again', async () => {
+  test('a session that the backend ends asks to log in again', async () => {
     const { user } = await fillForm(() => answerWithError(401, 'unauthorized'));
     await user.click(screen.getByRole('button', { name: 'Crear evento' }));
-    expect(await screen.findByLabelText('Clave')).toBeVisible();
-    expect(useSession.getState().adminKey).toBeNull();
+    expect(await screen.findByText(/Tu sesión terminó/)).toBeVisible();
+    expect(screen.getByLabelText('Contraseña')).toBeVisible();
+    expect(useSessionStore.getState().session).toBeNull();
   });
 
   test('shows occupancy and revenue, and keeps them when the backend stops', async () => {
@@ -78,7 +87,7 @@ describe('organizer', () => {
         ),
       ),
     );
-    useSession.setState({ role: 'organizer' });
+    enter('ORGANIZER');
     renderApp(`/organizer/events/${EVENT_ID}`);
     expect(await screen.findByText('1 de 4 vendidos')).toBeVisible();
     expect(screen.getByText('Si se vende todo').nextSibling).toHaveTextContent(/\$\s200,00/);
@@ -101,7 +110,7 @@ describe('organizer', () => {
 describe('system status', () => {
   test('shows a service that is down, and does not guess without an answer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    useSession.setState({ role: 'operator' });
+    enter('OPERATOR');
     server.use(
       http.get(`${API}/ready`, () =>
         HttpResponse.json(
@@ -143,7 +152,7 @@ describe('failed messages', () => {
         return response;
       }),
     );
-    enter('operator');
+    enter('OPERATOR');
     return calls;
   }
   const done = () => new HttpResponse(null, { status: 204 });
@@ -215,7 +224,7 @@ describe('payments in review', () => {
         },
       ),
     );
-    enter('operator');
+    enter('OPERATOR');
     return calls;
   }
 

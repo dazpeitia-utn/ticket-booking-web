@@ -4,7 +4,8 @@ Web app for the [Kafka Ticketing](https://github.com/dazpeitia-utn/kafka-ticketi
 sells each seat exactly once while many users compete for it. The app follows each order live and
 shows what the backend decides, never a guess.
 
-> The demo has no login. Choosing a role arranges the screens and is **not** a security measure.
+It needs a version of the backend with accounts (`/v1/auth/login`). Older ones used the headers
+`X-User-Id` and `X-Admin-Key`, which this app no longer sends.
 
 ## Status
 
@@ -15,16 +16,18 @@ shows what the backend decides, never a guess.
 | Lab   | Concurrency Lab                                     | Done    |
 | 3     | Organizer and operator screens                      | Done    |
 | 4     | End-to-end tests against the backend, Docker        | Done    |
-| 5     | Public deployment, once the backend has an address  | Planned |
+| 5     | Accounts, sessions and roles                        | Done    |
+| 6     | Public deployment, once the backend has an address  | Planned |
 
 ## What you can do
 
-| Role      | Screens                                                                                      |
-| --------- | -------------------------------------------------------------------------------------------- |
-| Buyer     | Find an event, choose a seat on the map, pay before the time ends, see my tickets            |
-| Organizer | Create an event with a preview, see its occupancy and expected revenue                       |
-| Operator  | See the state of the services, replay or discard failed messages, resolve payments in review |
-| Anyone    | Run the Concurrency Lab, if it is on                                                         |
+| Who         | Screens                                                                                                        |
+| ----------- | -------------------------------------------------------------------------------------------------------------- |
+| Anyone      | Find an event, see its seats live, log in, sign up or enter as a guest                                         |
+| `BUYER`     | Choose a seat, pay before the time ends, see my tickets                                                        |
+| `ORGANIZER` | The same, and create an event with a preview, see its occupancy and expected revenue                           |
+| `OPERATOR`  | All of the above, see the state of the services, replay or discard failed messages, resolve payments in review |
+| Anyone      | Run the Concurrency Lab, if it is on and the backend takes guests                                              |
 
 The page "Cómo funciona" explains the flow in Spanish inside the app.
 
@@ -77,31 +80,51 @@ build.
 | `VITE_KAFKA_UI_URL`   | `http://localhost:8080` | Link for operators                                    |
 | `VITE_ENABLE_LAB`     | `false`                 | Shows the Concurrency Lab. `.env.example` turns it on |
 
-Every `VITE_` value is public. The admin key is typed in the app and stays in the tab.
+Every `VITE_` value is public. Users type their password in the app, which never stores it.
 
 ## Try it
 
-1. Enter as Organización and create an event. The local admin key of the backend is in its README.
-2. Open the app in two tabs. Enter as Ana in one and as Bruno in the other.
+1. Enter with the local operator, whose email and password are in the
+   [README of the backend](https://github.com/dazpeitia-utn/kafka-ticketing#quickstart), and create an
+   event in Organización.
+2. Open the app in two more tabs. Enter as a guest in each one: every tab has its own session.
 3. Choose the same seat in both and book it at the same time. Only one gets it.
 4. Pay, and choose the result of the charge. The other tab sees the seat change by itself.
 
 ![Seat map after losing a seat](docs/screenshots/seat-map.png)
 
-To see a failure, pay with the result "Sin respuesta del banco" or "Banco caído" and wait 40 seconds. Then
-enter as Operación and resolve it.
+To see a failure, pay with the result "Sin respuesta del banco" or "Banco caído" and wait 40
+seconds. Then resolve it in the tab of the operator.
 
 ![Payments in review](docs/screenshots/payment-reviews.png)
+
+## Accounts
+
+- Signing up always creates a `BUYER`. The other roles come from the backend, in its folder:
+
+  ```bash
+  docker compose exec api ticketing save-user org@example.com --role ORGANIZER
+  ```
+
+- A session lasts one hour and cannot be renewed. When it ends, the app asks to log in again without
+  leaving the page, and an unfinished purchase continues.
+- Guests need `API_DEMO_MODE` in the backend. They cannot log in again, so they lose their orders.
+- There is no email verification or password recovery yet.
+
+![Log in on a phone](docs/screenshots/login-phone.png)
 
 ## Concurrency Lab
 
 With `VITE_ENABLE_LAB=true`, `/lab` sends real bookings to the backend and checks its promises:
 
-| Experiment                   | Requests                | What must happen                                  |
-| ---------------------------- | ----------------------- | ------------------------------------------------- |
-| Many people, one seat        | 2 to 100, one user each | One order gets the seat                           |
-| One person repeats a request | 2 to 19, one key        | Every answer has the same order                   |
-| One person, two seats        | 2, two keys             | The second is rejected with `ACTIVE_ORDER_EXISTS` |
+| Experiment                   | Requests                 | What must happen                                  |
+| ---------------------------- | ------------------------ | ------------------------------------------------- |
+| Many people, one seat        | 2 to 100, one guest each | One order gets the seat                           |
+| One person repeats a request | 2 to 19, one key         | Every answer has the same order                   |
+| One person, two seats        | 2, two keys              | The second is rejected with `ACTIVE_ORDER_EXISTS` |
+
+Each person is a new guest session. The backend limits how many an address can create in a minute: 30
+by default, and 1000 in its Docker Compose. Over the limit, the lab waits as long as the backend asks.
 
 It is a demonstration, not a load test: the browser only sends a few requests at the same time.
 Keep it off in a public deployment, because every run holds or sells real seats.
@@ -124,18 +147,20 @@ Keep it off in a public deployment, because every run holds or sells real seats.
 | `pnpm api:check`                          | Checks that the types match the saved schema                                          |
 
 **Mutation testing** changes the code on purpose and expects a test to fail. It covers the API
-errors, the stream parser, the waits, the merge of orders and seats, the
-order follower, the purchase retries, the keyboard moves and the access rules. The build fails under a score of 90. The report is in `reports/mutation/index.html`, and CI uploads it.
+errors, the stream parser, the waits, the merge of orders and seats, the order follower, the purchase retries, the guests of the lab, the keyboard moves and the access
+rules. The build fails under a score of 90. The report is in `reports/mutation/index.html`, and CI uploads it.
 
 **End-to-end tests** buy, pay and resolve failures against the running backend:
 
 ```bash
-E2E_ADMIN_KEY=<admin key of the backend> pnpm test:e2e:backend
+E2E_OPERATOR_PASSWORD=<password of operator@example.com> pnpm test:e2e:backend
 ```
 
 - They create events called `E2E …` and leave them there, because the API cannot delete events.
 - They take about 45 seconds: the backend retries a charge without an answer for 40.
-- They use whatever serves port 5173, or build the app if nothing does.
+- They log in as the operator only once, because the backend allows 10 logins for each account every 15
+  minutes. `E2E_OPERATOR_EMAIL` changes the account.
+- They use whatever serves port 5173 (`E2E_WEB_URL` changes it), or build the app if nothing does.
 - In GitHub, start them by hand: **Actions → End-to-end tests → Run workflow**. That run builds the
   backend and the image of this app from scratch.
 
@@ -156,10 +181,13 @@ Not deployed: the backend has no public address yet. The settings for Cloudflare
 
 ## Troubleshooting
 
-| Problem                                  | Cause                                                                                           |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| "No pudimos conectarnos con el servidor" | The backend is stopped, or the address of the app is not in `API_CORS_ORIGINS`                  |
-| `Port 5173 is already in use`            | Another server uses it. The app does not take another port, because the backend would reject it |
-| `node: command not found`                | Homebrew does not add `node@24` to `PATH`. See Setup                                            |
-| An order is not in "Mis entradas"        | It is still in the queue. The backend lists it when it leaves                                   |
-| An order is not found                    | It belongs to another buyer, or the browser data was cleared                                    |
+| Problem                                                        | Cause                                                                                           |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| "No pudimos conectarnos con el servidor"                       | The backend is stopped, or the address of the app is not in `API_CORS_ORIGINS`                  |
+| `Port 5173 is already in use`                                  | Another server uses it. The app does not take another port, because the backend would reject it |
+| `node: command not found`                                      | Homebrew does not add `node@24` to `PATH`. See Setup                                            |
+| An order is not in "Mis entradas"                              | It is still in the queue. The backend lists it when it leaves                                   |
+| An order is not found                                          | It belongs to another user, or to a guest whose session ended                                   |
+| The app asks to log in after the backend restarts              | Without `API_TOKEN_SECRET`, each start of the backend ends every session                        |
+| "Hubo demasiados intentos"                                     | The backend limits logins. The app shows how long to wait                                       |
+| "El servidor respondió con un error (not_found)" when entering | The backend is older than its accounts. Update it and build it again                            |

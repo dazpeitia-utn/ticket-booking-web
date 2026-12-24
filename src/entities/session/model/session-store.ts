@@ -2,43 +2,72 @@ import { z } from 'zod';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { BUYERS } from './buyers';
+import { setCredentials, type Schemas } from '@/shared/api';
 
 const sessionSchema = z.object({
-  role: z.enum(['buyer', 'organizer', 'operator']).nullable(),
-  buyer: z.enum(BUYERS),
-  adminKey: z.string().min(1).nullable(),
+  accessToken: z.string().min(1),
+  expiresAt: z.string(),
+  user: z.object({
+    id: z.string(),
+    /** Guests have none. */
+    email: z.string().nullable(),
+    role: z.enum(['BUYER', 'ORGANIZER', 'OPERATOR']),
+  }),
 });
 
 export type Session = z.infer<typeof sessionSchema>;
-export type Role = NonNullable<Session['role']>;
+export type Role = Schemas['UserRole'];
 
-export const emptySession: Session = { role: null, buyer: 'ana', adminKey: null };
+type SessionState = {
+  session: Session | null;
+  /** The backend ended the last session, so the user should know why they have to log in. */
+  hasExpired: boolean;
+};
+
+export const loggedOut: SessionState = { session: null, hasExpired: false };
 
 /**
- * It lives in `sessionStorage`, so each tab has its own identity and two tabs can compete for a
- * seat. The admin key goes away when the tab closes.
+ * It lives in `sessionStorage`, so the token goes away with the tab, and two tabs can compete for a
+ * seat as different users.
  */
-export const useSession = create<Session>()(
-  persist(() => emptySession, {
+export const useSessionStore = create<SessionState>()(
+  persist(() => loggedOut, {
     name: 'ticketing.session',
     storage: createJSONStorage(() => sessionStorage),
+    partialize: ({ session }) => ({ session }),
     merge: (stored, current) => {
-      const parsed = sessionSchema.safeParse(stored);
-      return parsed.success ? parsed.data : current;
+      const parsed = z.object({ session: sessionSchema }).safeParse(stored);
+      return parsed.success ? { ...current, session: parsed.data.session } : current;
     },
   }),
 );
 
-/** Empty only for a moment, when the user forgets the key and the form takes the place of the page. */
-export function useAdminKey(): string {
-  return useSession((session) => session.adminKey) ?? '';
+export function useSession(): Session | null {
+  return useSessionStore(({ session }) => session);
 }
 
-export function setAdminKey(adminKey: string) {
-  useSession.setState({ adminKey });
+/** For pages that need a session. It is empty only while a page that lost its session goes away. */
+export function useUserId(): string {
+  return useSession()?.user.id ?? '';
 }
 
-export function forgetAdminKey() {
-  useSession.setState({ adminKey: null });
+export function startSession({ access_token, expires_at, user }: Schemas['SessionResponse']) {
+  useSessionStore.setState({
+    session: {
+      accessToken: access_token,
+      expiresAt: expires_at,
+      user: { id: user.user_id, email: user.email, role: user.role },
+    },
+    hasExpired: false,
+  });
 }
+
+/** The backend keeps no sessions, so forgetting the token is enough. */
+export function logOut() {
+  useSessionStore.setState(loggedOut);
+}
+
+setCredentials({
+  getToken: () => useSessionStore.getState().session?.accessToken ?? null,
+  onRejected: () => useSessionStore.setState({ session: null, hasExpired: true }),
+});

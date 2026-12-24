@@ -3,10 +3,318 @@
   "info": {
     "title": "Kafka Ticketing API",
     "summary": "Event-driven ticket booking",
-    "description": "\nSells each seat exactly once, even when many users want it at the same time.\n\n1. **Book a seat.** The booking goes to a queue and you get an order.\n2. **Follow the order**, live or on demand, until the seat is held or the booking is rejected.\n3. **Pay** before `expires_at`, and keep following the order until it is final.\n\nErrors always have the same body, with a stable `code`.\n",
+    "description": "\nSells each seat exactly once, even when many users want it at the same time.\n\n1. **Log in**, or enter as a guest in demo mode, and send the token in every request.\n2. **Book a seat.** The booking goes to a queue and you get an order.\n3. **Follow the order**, live or on demand, until the seat is held or the booking is rejected.\n4. **Pay** before `expires_at`, and keep following the order until it is final.\n\nErrors always have the same body, with a stable `code`.\n",
     "version": "0.1.0"
   },
   "paths": {
+    "/v1/auth/signup": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Sign up",
+        "description": "Create a buyer account and log in. The email is not verified yet.",
+        "operationId": "sign_up_v1_auth_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "seat_unavailable",
+                  "message": "seat A-01 is taken",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Log in",
+        "description": "Return a token. Send it in the `Authorization: Bearer` header until `expires_at`.\n\nTo log out, forget the token. A wrong email and a wrong password give the same answer.",
+        "operationId": "log_in_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or the credentials are not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "invalid_request",
+                  "message": "the request is invalid",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/guest": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Enter as a guest",
+        "description": "Return the token of a new buyer without an account. Only in demo mode.\n\nA guest cannot log in again, so their orders are lost when the token expires.",
+        "operationId": "enter_as_guest_v1_auth_guest_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
+                  "details": []
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests. Wait for `Retry-After` seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "rate_limited",
+                  "message": "too many requests",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Get my account",
+        "description": "Return the account of the token. Use it to check a stored token when the app opens.",
+        "operationId": "get_me_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or the credentials are not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service is down. Try again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "service_unavailable",
+                  "message": "try again in a moment",
+                  "details": []
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/events": {
       "get": {
         "tags": [
@@ -259,22 +567,12 @@
         "summary": "Book a seat",
         "description": "Put a booking in the queue and return its order.\n\nA `202` does not mean that the seat is yours. Follow the order until it leaves `QUEUED`:\n`PENDING_PAYMENT` means that the seat is held, and `REJECTED` explains why it is not.",
         "operationId": "book_seat_v1_bookings_post",
-        "parameters": [
+        "security": [
           {
-            "name": "X-User-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "User making the request. The demo trusts it, it is not real authentication",
-              "examples": [
-                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
-              ],
-              "title": "X-User-Id"
-            },
-            "description": "User making the request. The demo trusts it, it is not real authentication"
-          },
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
           {
             "name": "Idempotency-Key",
             "in": "header",
@@ -309,6 +607,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or the credentials are not valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -399,6 +712,11 @@
         "summary": "List my orders",
         "description": "Return the orders of the user, newest first, with their event and seat.\n\nAn order appears once it leaves `QUEUED`. Until then, use **Get an order**.",
         "operationId": "list_orders_v1_orders_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -413,21 +731,6 @@
               "title": "Limit"
             },
             "description": "Most orders to return"
-          },
-          {
-            "name": "X-User-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "User making the request. The demo trusts it, it is not real authentication",
-              "examples": [
-                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
-              ],
-              "title": "X-User-Id"
-            },
-            "description": "User making the request. The demo trusts it, it is not real authentication"
           }
         ],
         "responses": {
@@ -441,6 +744,21 @@
                     "$ref": "#/components/schemas/OrderSummaryResponse"
                   },
                   "title": "Response List Orders V1 Orders Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or the credentials are not valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -486,6 +804,11 @@
         "summary": "Get an order",
         "description": "Return the current status of the order and, while it waits, its place in the queue.",
         "operationId": "get_order_v1_orders__order_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "order_id",
@@ -501,21 +824,6 @@
               "title": "Order Id"
             },
             "description": "Order"
-          },
-          {
-            "name": "X-User-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "User making the request. The demo trusts it, it is not real authentication",
-              "examples": [
-                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
-              ],
-              "title": "X-User-Id"
-            },
-            "description": "User making the request. The demo trusts it, it is not real authentication"
           }
         ],
         "responses": {
@@ -525,6 +833,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/OrderResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or the credentials are not valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -583,8 +906,13 @@
           "Orders"
         ],
         "summary": "Follow an order live",
-        "description": "Send the order now and after every change, as server-sent events.\n\nEach `order` event carries the same JSON as **Get an order**, without the queue position. The\nstream ends when the status is final. If it ends earlier, connect again.\n\nThe browser `EventSource` cannot send headers. Read this endpoint with `fetch`.",
+        "description": "Send the order now and after every change, as server-sent events.\n\nEach `order` event carries the same JSON as **Get an order**, without the queue position. The\nstream ends when the status is final. If it ends earlier, connect again.\n\nThe browser `EventSource` cannot send the token. Read this endpoint with `fetch`.\nThe token is only checked at the start, so the stream continues if it expires.",
         "operationId": "stream_order_v1_orders__order_id__stream_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "order_id",
@@ -600,21 +928,6 @@
               "title": "Order Id"
             },
             "description": "Order"
-          },
-          {
-            "name": "X-User-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "User making the request. The demo trusts it, it is not real authentication",
-              "examples": [
-                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
-              ],
-              "title": "X-User-Id"
-            },
-            "description": "User making the request. The demo trusts it, it is not real authentication"
           }
         ],
         "responses": {
@@ -626,6 +939,21 @@
                   "type": "string"
                 },
                 "example": "id: 1\nevent: order\ndata: {\"status\": \"PENDING_PAYMENT\"}\n\n"
+              }
+            }
+          },
+          "401": {
+            "description": "The token or the credentials are not valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
               }
             }
           },
@@ -685,6 +1013,11 @@
         "summary": "Pay an order",
         "description": "Request the payment of an order in `PENDING_PAYMENT`.\n\nFrom this moment the order cannot expire. The charge is simulated, so no card is needed.\nPaying twice returns `409`.\n\nThe body is optional. In demo mode, its `scenario` chooses the result of the charge.",
         "operationId": "pay_order_v1_orders__order_id__payment_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "order_id",
@@ -700,21 +1033,6 @@
               "title": "Order Id"
             },
             "description": "Order"
-          },
-          {
-            "name": "X-User-Id",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "User making the request. The demo trusts it, it is not real authentication",
-              "examples": [
-                "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
-              ],
-              "title": "X-User-Id"
-            },
-            "description": "User making the request. The demo trusts it, it is not real authentication"
           }
         ],
         "requestBody": {
@@ -745,13 +1063,28 @@
               }
             }
           },
-          "403": {
-            "description": "The demo mode is off",
+          "401": {
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
-                  "code": "demo_mode_disabled",
-                  "message": "payment results can only be chosen in demo mode",
+                  "code": "unauthorized",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -829,7 +1162,7 @@
           "Admin"
         ],
         "summary": "Create an event",
-        "description": "Put an event on sale with `rows` x `seats_per_row` seats, all at the same price.",
+        "description": "Put an event on sale with `rows` x `seats_per_row` seats, all at the same price.\n\nIt needs the role `ORGANIZER` or `OPERATOR`. The rest of this section needs `OPERATOR`.",
         "operationId": "create_event_v1_admin_events_post",
         "requestBody": {
           "content": {
@@ -853,7 +1186,7 @@
             }
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "schema": {
@@ -861,7 +1194,22 @@
                 },
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 }
               }
@@ -900,7 +1248,7 @@
         },
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ]
       }
@@ -915,7 +1263,7 @@
         "operationId": "list_dead_letters_v1_admin_dead_letters_get",
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ],
         "parameters": [
@@ -961,12 +1309,27 @@
             }
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -1018,7 +1381,7 @@
         "operationId": "replay_dead_letter_v1_admin_dead_letters__dead_letter_id__replay_post",
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ],
         "parameters": [
@@ -1043,12 +1406,27 @@
             "description": "The message is back in its topic"
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -1130,7 +1508,7 @@
         "operationId": "discard_dead_letter_v1_admin_dead_letters__dead_letter_id__discard_post",
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ],
         "parameters": [
@@ -1155,12 +1533,27 @@
             "description": "The message is marked as discarded"
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -1242,7 +1635,7 @@
         "operationId": "list_payment_reviews_v1_admin_payment_reviews_get",
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ],
         "parameters": [
@@ -1277,12 +1670,27 @@
             }
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -1334,7 +1742,7 @@
         "operationId": "confirm_payment_review_v1_admin_payment_reviews__order_id__confirm_post",
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ],
         "parameters": [
@@ -1376,12 +1784,27 @@
             }
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -1463,7 +1886,7 @@
         "operationId": "cancel_payment_review_v1_admin_payment_reviews__order_id__cancel_post",
         "security": [
           {
-            "APIKeyHeader": []
+            "HTTPBearer": []
           }
         ],
         "parameters": [
@@ -1495,12 +1918,27 @@
             }
           },
           "401": {
-            "description": "The admin key is missing or wrong",
+            "description": "The token or the credentials are not valid",
             "content": {
               "application/json": {
                 "example": {
                   "code": "unauthorized",
-                  "message": "invalid admin key",
+                  "message": "log in to continue",
+                  "details": []
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The role of the user does not allow it, or it needs the demo mode",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "forbidden",
+                  "message": "your role cannot do this",
                   "details": []
                 },
                 "schema": {
@@ -1651,6 +2089,48 @@
   },
   "components": {
     "schemas": {
+      "AccountResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id",
+            "description": "User",
+            "examples": [
+              "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+            ]
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Email of the account, or `null` for a guest",
+            "examples": [
+              "ana@example.com"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole",
+            "description": "`BUYER`: books and pays. `ORGANIZER`: also creates events. `OPERATOR`: also handles failed messages and payments in review",
+            "examples": [
+              "BUYER"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "email",
+          "role"
+        ],
+        "title": "AccountResponse"
+      },
       "BookingRequest": {
         "properties": {
           "event_id": {
@@ -2010,6 +2490,36 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "LogInRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email",
+            "description": "Email of the account. Upper and lower case are the same",
+            "examples": [
+              "ana@example.com"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "format": "password",
+            "title": "Password",
+            "description": "Password of the account",
+            "writeOnly": true,
+            "examples": [
+              "four words are better"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LogInRequest"
       },
       "OrderResponse": {
         "properties": {
@@ -2404,18 +2914,110 @@
           "SOLD"
         ],
         "title": "SeatStatus"
+      },
+      "SessionResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "Send it as `Authorization: Bearer <token>`. Do not depend on its content",
+            "examples": [
+              "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIuLi4ifQ.c2lnbmF0dXJl"
+            ]
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type",
+            "description": "Always `bearer`",
+            "default": "bearer",
+            "examples": [
+              "bearer"
+            ]
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At",
+            "description": "When the token stops working. Log in again then",
+            "examples": [
+              "2026-06-01T21:00:00Z"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/AccountResponse",
+            "description": "Account of the token",
+            "examples": [
+              {
+                "email": "ana@example.com",
+                "role": "BUYER",
+                "user_id": "3b0e8f0e-61c9-4f0e-8d0a-6f1f4c7f2c02"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_at",
+          "user"
+        ],
+        "title": "SessionResponse"
+      },
+      "SignUpRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email",
+            "description": "Email of the account. Upper and lower case are the same",
+            "examples": [
+              "ana@example.com"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 10,
+            "format": "password",
+            "title": "Password",
+            "description": "A long phrase is better than a short password with symbols",
+            "writeOnly": true,
+            "examples": [
+              "four words are better"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "SignUpRequest"
+      },
+      "UserRole": {
+        "type": "string",
+        "enum": [
+          "BUYER",
+          "ORGANIZER",
+          "OPERATOR"
+        ],
+        "title": "UserRole"
       }
     },
     "securitySchemes": {
-      "APIKeyHeader": {
-        "type": "apiKey",
-        "description": "Value of the `API_ADMIN_KEY` setting",
-        "in": "header",
-        "name": "X-Admin-Key"
+      "HTTPBearer": {
+        "type": "http",
+        "description": "The `access_token` that **Log in**, **Sign up** or **Enter as a guest** returns",
+        "scheme": "bearer"
       }
     }
   },
   "tags": [
+    {
+      "name": "Accounts",
+      "description": "Sign up and log in."
+    },
     {
       "name": "Events",
       "description": "Events on sale and their seats."
@@ -2430,7 +3032,7 @@
     },
     {
       "name": "Admin",
-      "description": "Create events and handle failed messages. Needs a key."
+      "description": "Create events, failed messages and reviews. Needs a role."
     },
     {
       "name": "System",

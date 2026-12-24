@@ -1,31 +1,28 @@
 import { cn } from 'cn';
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
 
-import { forgetAdminKey, useSession, type Role } from '@/entities/session';
+import { canEnter, logOut, useSession, type Area } from '@/entities/session';
 import { env, routes } from '@/shared/config';
 import { texts } from '@/shared/i18n';
 import { Button } from '@/shared/ui';
 
-const links: Record<Role, { to: string; label: string }[]> = {
-  buyer: [
-    { to: routes.events, label: texts.nav.events },
-    { to: routes.tickets, label: texts.nav.tickets },
-  ],
-  organizer: [{ to: routes.organizer, label: texts.nav.organizer }],
-  operator: [
-    { to: routes.operator, label: texts.nav.operator },
-    { to: routes.deadLetters, label: texts.nav.deadLetters },
-    { to: routes.paymentReviews, label: texts.nav.paymentReviews },
-  ],
-};
+const links: { to: string; label: string; area?: Area }[] = [
+  { to: routes.events, label: texts.nav.events },
+  { to: routes.tickets, label: texts.nav.tickets, area: 'buyer' },
+  { to: routes.organizer, label: texts.nav.organizer, area: 'organizer' },
+  { to: routes.operator, label: texts.nav.operator, area: 'operator' },
+  { to: routes.deadLetters, label: texts.nav.deadLetters, area: 'operator' },
+  { to: routes.paymentReviews, label: texts.nav.paymentReviews, area: 'operator' },
+  ...(env.isLabEnabled ? [{ to: routes.lab, label: texts.nav.lab }] : []),
+  { to: routes.about, label: texts.nav.about },
+];
 
 export function AppHeader() {
-  const { role, buyer, adminKey } = useSession();
-  const visibleLinks = [
-    ...(role ? links[role] : []),
-    ...(env.isLabEnabled ? [{ to: routes.lab, label: texts.nav.lab }] : []),
-    { to: routes.about, label: texts.nav.about },
-  ];
+  const user = useSession()?.user;
+  const navigate = useNavigate();
+  const visibleLinks = links.filter(
+    ({ area }) => area === undefined || (user && canEnter(user.role, area)),
+  );
 
   return (
     <header className="border-b bg-card">
@@ -56,21 +53,34 @@ export function AppHeader() {
             ))}
           </ul>
         </nav>
-        {role && (
-          <div className="ml-auto flex items-center gap-3">
-            <span className="font-semibold">
-              {role === 'buyer' ? texts.buyers[buyer] : texts.roles[role]}
-            </span>
-            {adminKey && (
-              <Button size="sm" variant="outline" onClick={forgetAdminKey}>
-                {texts.access.forgetKey}
+        <div className="ml-auto flex min-w-0 items-center gap-3">
+          {user ? (
+            <>
+              <p className="min-w-0 text-right leading-tight">
+                <span className="block truncate font-semibold">
+                  {user.email ?? texts.entry.guestName}
+                </span>
+                {user.role !== 'BUYER' && (
+                  <span className="text-sm text-muted-foreground">{texts.roles[user.role]}</span>
+                )}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  logOut();
+                  void navigate(routes.home);
+                }}
+              >
+                {texts.nav.logOut}
               </Button>
-            )}
+            </>
+          ) : (
             <Button asChild size="sm" variant="outline">
-              <Link to={routes.home}>{texts.nav.changeRole}</Link>
+              <Link to={routes.logIn}>{texts.nav.logIn}</Link>
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </header>
   );

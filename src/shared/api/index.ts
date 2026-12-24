@@ -1,4 +1,4 @@
-export { api, openStream, unwrap, type Schemas } from './client';
+export { api, bearer, openStream, setCredentials, unwrap, userApi, type Schemas } from './client';
 export {
   ApiError,
   ConnectionError,

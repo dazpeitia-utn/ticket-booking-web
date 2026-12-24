@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { getOrder, saveOrder, type PaymentScenario } from '@/entities/order';
 import { hasErrorCode } from '@/shared/api';
 import { describeError, formatCountdown, formatPrice, texts } from '@/shared/i18n';
+import { useCountdown } from '@/shared/lib';
 import { Button, Label } from '@/shared/ui';
 
-import { useCountdown } from '../model/use-countdown';
 import { usePayOrder } from '../model/use-pay-order';
 
 /** Seconds that are read aloud. Every second would be too much. */
@@ -21,7 +21,7 @@ type PaymentPanelProps = {
 
 export function PaymentPanel({ userId, orderId, expiresAt, priceCents }: PaymentPanelProps) {
   const queryClient = useQueryClient();
-  const secondsLeft = useCountdown(expiresAt);
+  const secondsLeft = useCountdown(Date.parse(expiresAt));
   const [scenario, setScenario] = useState<PaymentScenario | ''>('');
   const { mutate, isPending, error } = usePayOrder(userId, orderId);
 
@@ -31,7 +31,7 @@ export function PaymentPanel({ userId, orderId, expiresAt, priceCents }: Payment
   const check = useQuery({
     queryKey: ['payment-deadline', orderId],
     queryFn: async ({ signal }) => {
-      const order = await getOrder(userId, orderId, signal);
+      const order = await getOrder(orderId, signal);
       saveOrder(queryClient, userId, order);
       return order.status;
     },

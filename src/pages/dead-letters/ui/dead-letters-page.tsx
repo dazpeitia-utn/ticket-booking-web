@@ -8,7 +8,6 @@ import {
   useDeadLetters,
   type DeadLetterStatus,
 } from '@/entities/dead-letter';
-import { useAdminKey } from '@/entities/session';
 import { DeadLetterActions } from '@/features/resolve-dead-letter';
 import { routes } from '@/shared/config';
 import { describeError, texts } from '@/shared/i18n';
@@ -17,11 +16,10 @@ import { Notice, PageTitle, QueryState } from '@/shared/ui';
 import { DeadLetterCard } from './dead-letter-card';
 
 export function DeadLettersPage() {
-  const adminKey = useAdminKey();
   const [params] = useSearchParams();
   const status =
     DEAD_LETTER_STATUSES.find((each) => each === params.get('status')) ?? ('PENDING' as const);
-  const { data: deadLetters, error, refetch } = useDeadLetters(adminKey, status);
+  const { data: deadLetters, error, refetch } = useDeadLetters(status);
   const [notice, setNotice] = useState<{ id: string; text: string }>();
 
   return (
@@ -53,7 +51,6 @@ export function DeadLettersPage() {
               <DeadLetterCard key={deadLetter.id} deadLetter={deadLetter}>
                 {deadLetter.status === 'PENDING' && (
                   <DeadLetterActions
-                    adminKey={adminKey}
                     deadLetterId={deadLetter.id}
                     onResolved={(text) => setNotice({ id: deadLetter.id, text })}
                   />

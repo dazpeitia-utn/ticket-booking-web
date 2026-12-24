@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 
-import { emptySession, useSession } from '@/entities/session';
+import { loggedOut, useSessionStore } from '@/entities/session';
 
 import { server } from './server';
 
@@ -32,7 +32,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   server.resetHandlers();
-  useSession.setState(emptySession);
+  useSessionStore.setState(loggedOut);
   localStorage.clear();
   sessionStorage.clear();
 });

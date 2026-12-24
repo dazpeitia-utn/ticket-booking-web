@@ -11,12 +11,12 @@ import { Button, Input, Label } from '@/shared/ui';
 import { eventFormSchema, LIMITS, previewSeats, toNewEvent } from '../model/event-form';
 import { SeatPreview } from './seat-preview';
 
-type CreateEventFormProps = { adminKey: string; onCreated: (event: TicketedEvent) => void };
+type CreateEventFormProps = { onCreated: (event: TicketedEvent) => void };
 
-export function CreateEventForm({ adminKey, onCreated }: CreateEventFormProps) {
+export function CreateEventForm({ onCreated }: CreateEventFormProps) {
   const queryClient = useQueryClient();
   const { mutate, isPending, error } = useMutation({
-    mutationFn: (event: NewEvent) => createEvent(adminKey, event),
+    mutationFn: (event: NewEvent) => createEvent(event),
     onSuccess: onCreated,
     // Also after an error: without an answer, the event may exist.
     onSettled: () => void queryClient.invalidateQueries({ queryKey: eventKeys.all }),

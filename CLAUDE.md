@@ -12,7 +12,9 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md). **Every meaningful change updates `CH
 - Only use the statuses of the schema. Never show simulated data as real.
 - Every order goes through `mergeOrder` before it reaches the cache.
 - One stream at most per tab.
-- The admin key never goes in the code, the bundle, a log or `localStorage`.
+- Passwords are never stored. The token only goes in `sessionStorage`: never in the code, the bundle, a
+  log, a cache key or `localStorage`.
+- The role of the session only chooses the screens. The backend decides what each user can do.
 
 ## Code
 

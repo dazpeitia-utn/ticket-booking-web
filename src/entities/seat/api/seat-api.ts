@@ -5,6 +5,7 @@ import { api, unwrap } from '@/shared/api';
 import { mergeSeats, type Seat } from '../model/seats';
 
 export const seatKeys = {
+  all: ['seats'] as const,
   map: (eventId: string | undefined) => ['seats', eventId] as const,
 };
 

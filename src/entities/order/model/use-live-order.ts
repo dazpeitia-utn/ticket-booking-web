@@ -15,7 +15,7 @@ export function useLiveOrder(userId: string, orderId: string) {
   const query = useQuery({
     queryKey: orderKeys.detail(userId, orderId),
     queryFn: async ({ queryKey, signal }) => {
-      const order = await getOrder(userId, orderId, signal);
+      const order = await getOrder(orderId, signal);
       // The stream may have written a newer version while this request was on its way.
       return mergeOrder(queryClient.getQueryData<Order>(queryKey), order);
     },
@@ -30,8 +30,8 @@ export function useLiveOrder(userId: string, orderId: string) {
     if (!isFollowing || !initial) return;
     return followOrder({
       initial,
-      stream: (handlers) => streamOrder(userId, orderId, handlers),
-      poll: (signal) => getOrder(userId, orderId, signal),
+      stream: (handlers) => streamOrder(orderId, handlers),
+      poll: (signal) => getOrder(orderId, signal),
       onOrder: (order) => saveOrder(queryClient, userId, order),
       onConnection: setConnection,
       onLost: () => void queryClient.resetQueries({ queryKey }),

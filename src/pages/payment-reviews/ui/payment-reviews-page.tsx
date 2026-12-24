@@ -2,15 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { MAX_REVIEWS, usePaymentReviews, type PaymentReview } from '@/entities/order';
-import { useAdminKey } from '@/entities/session';
 import { ReviewActions } from '@/features/resolve-payment-review';
 import { routes } from '@/shared/config';
 import { describeError, formatDateTime, formatPrice, texts } from '@/shared/i18n';
 import { Notice, PageTitle, QueryState } from '@/shared/ui';
 
 export function PaymentReviewsPage() {
-  const adminKey = useAdminKey();
-  const { data: reviews, error, refetch } = usePaymentReviews(adminKey);
+  const { data: reviews, error, refetch } = usePaymentReviews();
   const [notice, setNotice] = useState<{ id: string; text: string }>();
 
   if (!reviews) {
@@ -46,7 +44,6 @@ export function PaymentReviewsPage() {
           <ReviewCard
             key={review.order.order_id}
             review={review}
-            adminKey={adminKey}
             onResolved={(text) => setNotice({ id: review.order.order_id, text })}
           />
         ))}
@@ -60,11 +57,10 @@ export function PaymentReviewsPage() {
 
 type ReviewCardProps = {
   review: PaymentReview;
-  adminKey: string;
   onResolved: (message: string) => void;
 };
 
-function ReviewCard({ review, adminKey, onResolved }: ReviewCardProps) {
+function ReviewCard({ review, onResolved }: ReviewCardProps) {
   const { order } = review;
   const details = [
     [texts.reviews.since, formatDateTime(order.updated_at)],
@@ -89,7 +85,7 @@ function ReviewCard({ review, adminKey, onResolved }: ReviewCardProps) {
           </div>
         ))}
       </dl>
-      <ReviewActions adminKey={adminKey} orderId={order.order_id} onResolved={onResolved} />
+      <ReviewActions orderId={order.order_id} onResolved={onResolved} />
     </li>
   );
 }

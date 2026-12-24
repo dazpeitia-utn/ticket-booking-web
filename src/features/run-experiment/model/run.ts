@@ -1,17 +1,12 @@
-import {
-  bookSeat,
-  getOrder,
-  isFinal,
-  payOrder,
-  type BookingRequest,
-  type Order,
-} from '@/entities/order';
+import { bookSeat, getOrder, isFinal, payOrder, type Order } from '@/entities/order';
 import { getSeats, type Seat } from '@/entities/seat';
+import { createGuest } from '@/entities/session';
 import { ApiError } from '@/shared/api';
 import { sleep } from '@/shared/lib';
 
+import { createGuests, type GuestProgress } from './guests';
 import { holdsSeat, judge, type Attempted, type Verdict } from './judge';
-import type { Experiment } from './plan';
+import { countPeople, type Experiment, type PlannedRequest } from './plan';
 
 const POLL_MS = 1_000;
 /** A run waits this long for each step. An order under heavy load can stay longer in the queue. */
@@ -20,17 +15,21 @@ const MAX_POLLS = 60;
 const MAX_SEAT_CHECKS = 5;
 
 export type RunState = {
-  phase: 'sending' | 'waiting' | 'paying' | 'checking' | 'done';
+  phase: 'entering' | 'sending' | 'waiting' | 'paying' | 'checking' | 'done';
   total: number;
+  people: number;
+  guests: GuestProgress;
   attempts: Attempted[];
   orders: Order[];
   seats: Seat[];
   verdict: Verdict | null;
+  /** Why the run could not start. */
+  failure: unknown;
 };
 
 type RunOptions = {
   experiment: Experiment;
-  requests: BookingRequest[];
+  requests: PlannedRequest[];
   payWinner: boolean;
   onChange: (state: RunState) => void;
   signal: AbortSignal;
@@ -45,12 +44,15 @@ export async function runExperiment({
   signal,
 }: RunOptions): Promise<void> {
   let state: RunState = {
-    phase: 'sending',
+    phase: 'entering',
     total: requests.length,
+    people: countPeople(requests),
+    guests: { ready: 0, retryAt: null },
     attempts: [],
     orders: [],
     seats: [],
     verdict: null,
+    failure: null,
   };
   const update = (changes: Partial<RunState>) => {
     state = { ...state, ...changes };
@@ -58,17 +60,33 @@ export async function runExperiment({
   };
   update({});
 
+  // One session for each person, all ready before the race starts.
+  let tokens: string[];
+  try {
+    tokens = await createGuests({
+      count: state.people,
+      create: createGuest,
+      onProgress: (guests) => update({ guests }),
+      signal,
+    });
+  } catch (failure) {
+    update({ phase: 'done', failure });
+    return;
+  }
+  update({ phase: 'sending' });
+
   // No retries: each answer is a result.
   await Promise.all(
     requests.map(async (request) => {
-      const attempt = await attemptBooking(request);
+      const attempt = await attemptBooking(request, tokens[request.person]);
       update({ attempts: [...state.attempts, attempt] });
     }),
   );
 
-  const owners = new Map<string, string>();
+  /** The token that can read each order. */
+  const owners = new Map<string, string | undefined>();
   for (const attempt of state.attempts) {
-    if (attempt.accepted) owners.set(attempt.orderId, attempt.request.userId);
+    if (attempt.accepted) owners.set(attempt.orderId, tokens[attempt.request.person]);
   }
 
   /** Reads the orders again until none of them waits. An order that fails to load keeps waiting. */
@@ -82,7 +100,7 @@ export async function runExperiment({
       if (pending.length === 0) return;
       if (poll > 0) await sleep(POLL_MS, signal);
       const read = await Promise.allSettled(
-        pending.map(([orderId, userId]) => getOrder(userId, orderId, signal)),
+        pending.map(([orderId, token]) => getOrder(orderId, signal, token)),
       );
       for (const result of read) {
         if (result.status === 'fulfilled') known.set(result.value.order_id, result.value);
@@ -97,9 +115,8 @@ export async function runExperiment({
   const winner = state.orders.find(holdsSeat);
   if (payWinner && winner && !signal.aborted) {
     update({ phase: 'paying' });
-    const userId = owners.get(winner.order_id);
     // If it fails, the order shows its real status.
-    if (userId) await payOrder(userId, winner.order_id).catch(() => undefined);
+    await payOrder(winner.order_id, null, owners.get(winner.order_id)).catch(() => undefined);
     await pollUntil(
       ({ order_id, status }) =>
         order_id !== winner.order_id || isFinal(status) || status === 'PAYMENT_REVIEW',
@@ -123,9 +140,12 @@ export async function runExperiment({
   });
 }
 
-async function attemptBooking(request: BookingRequest): Promise<Attempted> {
+async function attemptBooking(
+  request: PlannedRequest,
+  token: string | undefined,
+): Promise<Attempted> {
   try {
-    const order = await bookSeat(request);
+    const order = await bookSeat(request, token);
     return { request, accepted: true, orderId: order.order_id };
   } catch (error) {
     return { request, accepted: false, code: error instanceof ApiError ? error.code : null };
